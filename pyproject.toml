@@ -1,19 +1,24 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "genelens"
-version = "0.1.0"
-description = "A small educational DNA sequence analysis toolkit"
+version = "0.2.0"
+description = "An open-source DNA sequence analysis starter platform"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = {text = "MIT"}
-authors = [{name = "GeneLens contributors"}]
-dependencies = []
+dependencies = ["fastapi>=0.110,<1", "uvicorn[standard]>=0.27,<1", "python-multipart>=0.0.9", "pydantic>=2.6,<3"]
 
-[project.scripts]
-genelens = "genelens.cli:main"
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
 
 [tool.setuptools.packages.find]
 include = ["genelens*"]
+
+[tool.setuptools.package-data]
+genelens = ["static/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

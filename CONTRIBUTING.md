@@ -1,29 +1,13 @@
-# Contributing to GeneLens
+# Contributing
 
-Thanks for considering a contribution!
-
-## Before making a change
-
-1. Open an issue describing the bug or proposed improvement.
-2. Keep changes focused and explain the reasoning.
-3. Add or update tests for changed behavior.
-4. Update documentation when commands, behavior, or limitations change.
-
-## Development checks
-
-GeneLens has no third-party dependencies. Run:
+Open an issue before substantial changes. Keep pull requests focused, add tests for algorithmic
+changes, and document assumptions and coordinate conventions. Do not claim unimplemented
+features are available.
 
 ```bash
-python -m unittest discover -s tests -v
-python -m genelens --sequence ATGGCTTAA
+pip install -e ".[dev]"
+pytest
+uvicorn genelens.main:app --reload
 ```
 
-## Pull requests
-
-Please include:
-- A clear summary of the change.
-- The issue it addresses, if applicable.
-- Test results.
-- Any known limitations or compatibility considerations.
-
-Be respectful and constructive in reviews and discussions.
+For scientific algorithms, include a trusted reference or independently verified expected result.

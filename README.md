@@ -1,86 +1,47 @@
-# GeneLens — DNA Sequence Analyzer
+# GeneLens v0.2
 
-GeneLens is a small, open-source Python project for learning and performing a few
-basic operations on DNA sequences. It is designed as an approachable starting point
-for students exploring biotechnology, bioinformatics, and Python.
+An open-source, research-oriented DNA sequence analysis starter platform.
 
-> **Scope:** GeneLens is an educational utility. It is not intended for clinical,
-> diagnostic, medical, or research-grade conclusions.
+## Working features
+- Browser interface and FastAPI JSON API
+- FASTA upload with multiple records
+- IUPAC DNA validation (ACGT plus ambiguity symbols)
+- Nucleotide counts and GC percentage (ambiguous bases excluded)
+- Reverse complement and DNA-to-RNA transcription
+- Six-frame translation using the standard nuclear genetic code
+- Basic ATG-to-stop ORF candidate scan on both strands
+- Unit tests and Docker setup
 
-## Features
+## Not implemented yet
+NCBI/Ensembl/UniProt retrieval, BLAST, MAFFT, production-grade variant annotation,
+protein property analysis, user accounts, persistent projects, cloud storage,
+background workers, and clinical interpretation. These are roadmap items, not current features.
 
-- Validate and normalize DNA sequences (A, C, G, T).
-- Calculate GC content as a percentage.
-- Generate a reverse complement.
-- Transcribe a DNA coding-strand sequence to RNA (T → U).
-- Translate a sequence from its first base using the standard genetic code.
-- Provide a JSON command-line output.
-- Run a small automated test suite using Python's built-in `unittest`.
-
-## Requirements
-
-- Python 3.9 or newer
-- No third-party dependencies
-
-## Quick start
-
-Clone the repository, then run from its root directory:
-
+## Run locally
+Python 3.10+:
 ```bash
-python -m genelens --sequence ATGGCTTAA
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# macOS/Linux: source .venv/bin/activate
+pip install -e ".[dev]"
+uvicorn genelens.main:app --reload
 ```
+Open http://127.0.0.1:8000
 
-You can also provide a text file containing one sequence:
+Run tests: `pytest`
 
-```bash
-python -m genelens --file sequence.txt
-```
+## Docker
+`docker compose up --build` then open http://localhost:8000.
 
-To stop protein translation at the first stop codon:
+## API
+- `GET /api/health`
+- `POST /api/analyze` JSON: `{"sequence":"ATGGCTTAA"}`
+- `POST /api/fasta/analyze` multipart file upload
 
-```bash
-python -m genelens --sequence ATGGCTTAA --stop-at-stop
-```
-
-## Example output
-
-For `ATGGCTTAA`, GeneLens reports the sequence length, GC percentage,
-reverse complement, RNA transcript, and translated amino-acid sequence.
-
-## Use as a Python library
-
-```python
-from genelens import gc_content, reverse_complement, transcribe, translate
-
-sequence = "ATGGCTTAA"
-
-print(gc_content(sequence))
-print(reverse_complement(sequence))
-print(transcribe(sequence))
-print(translate(sequence))
-```
-
-## Run tests
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-## Current limitations
-
-- Only unambiguous DNA bases A, C, G, and T are accepted.
-- Translation begins at the first base; reading-frame detection is not performed.
-- An incomplete final codon is ignored.
-- Translation uses the standard genetic code.
-- FASTA headers and multi-record FASTA files are not parsed yet.
-
-These are possible areas for future contributions.
-
-## Contributing
-
-Bug reports, tests, documentation improvements, and feature proposals are welcome.
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+## Scientific scope
+GeneLens analyzes sequence text supplied by the user. It does not extract DNA,
+verify sample identity, diagnose disease, or infer clinical significance.
+See `docs/SCIENTIFIC_NOTES.md`.
 
 ## License
-
-MIT. See [LICENSE](LICENSE).
+MIT. See LICENSE.
