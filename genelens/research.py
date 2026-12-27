@@ -15,6 +15,10 @@ def ncbi(endpoint, **params):
     return data.decode("utf-8")
 
 def search_genes(term):
+    # Prefer exact gene symbols over broad full-text matches.
+    match=re.fullmatch(r"([A-Za-z][A-Za-z0-9-]{0,30})(?:\s+AND\s+human\[Organism\])?",term.strip(),re.IGNORECASE)
+    if match:
+        term=match.group(1)+"[Gene Name]"+(" AND Homo sapiens[Organism]" if "AND" in term.upper().split() else "")
     ids=json.loads(ncbi("esearch.fcgi",db="gene",term=term,retmax=10,retmode="json"))["esearchresult"]["idlist"]
     if not ids: return []
     result=json.loads(ncbi("esummary.fcgi",db="gene",id=",".join(ids),retmode="json"))["result"]
