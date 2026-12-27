@@ -41,3 +41,9 @@ def gc_windows(dna,window=50):
         s=seq[i:i+window]; n=sum(s.count(b) for b in "ACGT")
         result.append({"start":i+1,"end":i+len(s),"gc":round(100*(s.count("G")+s.count("C"))/n,2) if n else None})
     return result
+
+def publications(term):
+    ids=json.loads(ncbi("esearch.fcgi",db="pubmed",term=term,retmax=10,retmode="json"))["esearchresult"]["idlist"]
+    if not ids: return []
+    result=json.loads(ncbi("esummary.fcgi",db="pubmed",id=",".join(ids),retmode="json"))["result"]
+    return [{"id":i,"title":result[i].get("title",""),"journal":result[i].get("source",""),"date":result[i].get("pubdate",""),"url":"https://pubmed.ncbi.nlm.nih.gov/"+i+"/"} for i in ids]
