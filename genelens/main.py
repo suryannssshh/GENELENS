@@ -160,3 +160,24 @@ def predict_fold(payload: UnifiedInput):
     except ValueError as exc: raise HTTPException(422,str(exc)) from exc
     except (URLError,TimeoutError,RuntimeError) as exc: raise HTTPException(502,"Sequence-specific prediction unavailable; no substitute structure used.") from exc
     finally: _fold_lock.release()
+
+from .unified import linked_variants,structure_difference
+class LinkedInput(BaseModel):
+    sequence: str = Field(...,max_length=20000)
+    accession: str = Field(...,max_length=60)
+    start: int = Field(...,ge=1)
+    consent: bool = False
+@app.post("/api/linked-variants")
+def linked(payload: LinkedInput):
+    if not payload.consent: raise HTTPException(422,"External lookup consent required.")
+    try: return linked_variants(payload.sequence,payload.accession,payload.start)
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+    except (URLError,TimeoutError,KeyError) as exc: raise HTTPException(502,"Reference evidence unavailable.") from exc
+
+class StructurePair(BaseModel):
+    a: str = Field(...,max_length=3000000)
+    b: str = Field(...,max_length=3000000)
+@app.post("/api/structure-difference")
+def compare_structure(payload: StructurePair):
+    try: return structure_difference(payload.a,payload.b)
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
