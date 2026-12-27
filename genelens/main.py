@@ -43,3 +43,16 @@ async def analyze_fasta(file: UploadFile = File(...)):
                 "records":[{"name":name, **analyze(seq)} for name,seq in records]}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+from .compare import compare
+
+class CompareInput(BaseModel):
+    reference: str = Field(..., max_length=10000)
+    query: str = Field(..., max_length=10000)
+
+@app.post("/api/compare")
+def compare_sequences(payload: CompareInput):
+    try:
+        return compare(payload.reference,payload.query)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from exc
