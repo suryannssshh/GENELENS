@@ -95,3 +95,18 @@ jobs:
           assert 'results' in v and 'note' in v
           print('Live reference-linked lookup returned',len(v['results']),'records; zero does not verify positive annotation',flush=True)
           PY
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python - <<'PY'
+          import urllib.request,json
+          def atom(i,x):
+              return f"ATOM  {i:5d}  CA  ALA A{i:4d}    {x:8.3f}{0:8.3f}{0:8.3f}{1:6.2f}{90:6.2f}\n"
+          a=atom(1,0)+atom(2,2)
+          b=atom(1,10)+atom(2,13)
+          req=urllib.request.Request('https://genelens-v02.onrender.com/api/structure-difference',data=json.dumps({'a':a,'b':b}).encode(),headers={'Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=120) as r: result=json.load(r)
+          assert result['distance_rmsd_angstrom']==1
+          print('Live geometry endpoint passed with synthetic coordinates; not a folding verification')
+          PY
