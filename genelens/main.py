@@ -56,3 +56,29 @@ def compare_sequences(payload: CompareInput):
         return compare(payload.reference,payload.query)
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+from .research import search_genes, reference, protein, gc_windows
+from urllib.error import URLError
+from fastapi import Query
+
+@app.get("/api/genes")
+def genes(q: str = Query(...,min_length=2,max_length=200)):
+    try: return {"results":search_genes(q)}
+    except (URLError,TimeoutError,ValueError,KeyError) as exc:
+        raise HTTPException(502,"NCBI lookup unavailable; try again later.") from exc
+
+@app.get("/api/reference")
+def get_reference(accession: str = Query(...,max_length=60)):
+    try: return reference(accession)
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+    except (URLError,TimeoutError) as exc: raise HTTPException(502,"NCBI retrieval unavailable.") from exc
+
+@app.post("/api/protein")
+def get_protein(payload: SequenceInput):
+    try: return protein(payload.sequence)
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+
+@app.post("/api/gc-profile")
+def get_gc_profile(payload: SequenceInput, window: int = Query(50,ge=10,le=1000)):
+    try: return {"windows":gc_windows(payload.sequence,window)}
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
