@@ -18,12 +18,12 @@ jobs:
                   return r.read().decode()
           for i in range(5):
               try:
-                  assert json.loads(get('/api/health'))['version']=='0.5.0'
+                  assert json.loads(get('/api/health'))['version']=='0.6.0'
                   break
               except Exception:
                   if i==4: raise
                   time.sleep(30)
-          assert 'Scientific literature' in get('/')
+          assert 'One sequence.' in get('/')
           print('Homepage and version passed',flush=True)
           assert json.loads(get('/api/compare',{'reference':'ACGT','query':'ACAT'}))['identity_percent']==75
           print('Comparison passed',flush=True)
@@ -44,4 +44,8 @@ jobs:
           pdb=json.loads(get('/api/structure/1CRN'))
           assert pdb['id']=='1CRN' and pdb['title']
           print('Live RCSB metadata passed',flush=True)
+          w=json.loads(get('/api/workspace',{'sequence':'ATGGCTTAA','other':'ATGGTTTAA'}))
+          assert [p['protein'] for p in w['profiles']]==['MA','MV']
+          assert w['profiles'][0]['sequence_id']!=w['profiles'][1]['sequence_id']
+          print('Independent sequence profiles passed',flush=True)
           PY
