@@ -42,3 +42,16 @@ def test_distance():
 def test_reference_mismatch():
     with patch("genelens.research.ncbi",return_value=">ref\nAAAA"):
         assert linked_variants("CCCC","NC_000001.11",1)["results"]==[]
+
+def test_biolm_provider(monkeypatch):
+    import json
+    monkeypatch.setenv("BIOLM_TOKEN","test-token")
+    dna="ATG"+"GCT"*19+"TAA"
+    pdb=atom(1,"MET",0)+"".join(atom(i,"ALA",i) for i in range(2,21))
+    with patch("genelens.unified.urlopen",return_value=BytesIO(json.dumps({"results":[{"pdb":pdb}]}).encode())) as request:
+        result=fold(dna)
+        assert result["provider"]=="BioLM ESMFold"
+        assert result["protein"]=="M"+"A"*19
+        req=request.call_args.args[0]
+        assert json.loads(req.data)["items"]==[{"sequence":result["protein"]}]
+        assert req.get_header("Authorization")=="Token test-token"
