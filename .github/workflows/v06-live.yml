@@ -58,12 +58,35 @@ jobs:
           dna=''.join(codons[a] for a in protein)+'TAA'
           w=api('/api/workspace',{'sequence':dna})['profiles'][0]
           assert w['protein']==protein
-          a=api('/api/fold',{'sequence':dna,'consent':True})
+          for attempt in range(3):
+              try:
+                  a=api('/api/fold',{'sequence':dna,'consent':True})
+                  break
+              except urllib.error.HTTPError as exc:
+                  print('Prediction HTTP',exc.code,exc.read().decode(),flush=True)
+                  if attempt==2 or exc.code not in (429,502,503,504):raise
+                  time.sleep(30)
           assert a['protein']==protein and a['sequence_id']==w['sequence_id'] and 'ATOM' in a['pdb']
           print('Real ESMFold prediction verified against UniProt P0CG47 domain',flush=True)
           d=api('/api/structure-difference',{'a':a['pdb'],'b':a['pdb']})
           assert d['distance_rmsd_angstrom']==0
           print('Real predicted coordinates self-comparison passed',flush=True)
+          PY
+  variants:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python - <<'PY'
+          import urllib.request,json,time
+          base='https://genelens-v02.onrender.com'
+          def get(url,p=None):
+              req=urllib.request.Request(url,data=json.dumps(p).encode() if p is not None else None,headers={'Content-Type':'application/json','User-Agent':'GeneLens-release-check'})
+              with urllib.request.urlopen(req,timeout=120) as r:return r.read().decode()
+          def api(path,p=None):return json.loads(get(base+path,p))
+          for i in range(10):
+              if api('/api/health')['version']=='0.6.0':break
+              time.sleep(30)
+          else:raise AssertionError('v0.6 not live')
           accession='NC_000011.10'; start=5227000
           ref=get('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id='+accession+'&rettype=fasta&retmode=text&seq_start='+str(start)+'&seq_stop='+str(start+99))
           seq=''.join(ref.splitlines()[1:])
