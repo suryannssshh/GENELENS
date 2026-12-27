@@ -28,14 +28,24 @@ def fold(value):
     p=profile(value)
     if not p["fold_eligible"]: raise ValueError("No eligible complete candidate protein (20–400 residues).")
     protein=p["protein"]
-    req=Request("https://api.esmatlas.com/foldSequence/v1/pdb/",data=protein.encode(),headers={"Content-Type":"text/plain","User-Agent":"GeneLens/0.6"})
-    try:
+    import os,json
+    token=os.environ.get("BIOLM_TOKEN")
+    provider="BioLM ESMFold" if token else "ESMFold Atlas"
+    if token:
+        req=Request("https://biolm.ai/api/v3/esmfold/predict/",data=json.dumps({"items":[{"sequence":protein}]}).encode(),headers={"Authorization":"Token "+token,"Content-Type":"application/json"})
+        with urlopen(req,timeout=90) as r:
+            raw=r.read(3_500_001)
+        if len(raw)>3_500_000: raise RuntimeError("Prediction response too large.")
+        try:
+            result=json.loads(raw)["results"][0]
+            pdb=result["pdb"]
+            if not isinstance(pdb,str): raise TypeError()
+        except (ValueError,KeyError,IndexError,TypeError):
+            raise RuntimeError("Invalid BioLM prediction response.") from None
+    else:
+        req=Request("https://api.esmatlas.com/foldSequence/v1/pdb/",data=protein.encode(),headers={"Content-Type":"text/plain","User-Agent":"GeneLens/0.6"})
         with urlopen(req,timeout=90) as r:
             pdb=r.read(3_000_001).decode()
-    except OSError as exc:
-        import logging
-        logging.getLogger(__name__).warning("ESMFold upstream failure: %s",type(exc).__name__+":"+str(exc))
-        raise
     if len(pdb)>3_000_000: raise RuntimeError("Prediction too large.")
     from .analysis import CODONS
     aa3=dict(zip("ALA CYS ASP GLU PHE GLY HIS ILE LYS LEU MET ASN PRO GLN ARG SER THR VAL TRP TYR".split(),"ACDEFGHIKLMNPQRSTVWY"))
@@ -43,7 +53,7 @@ def fold(value):
     if "".join(aa3.get(line[17:20],"X") for line in ca)!=protein:
         raise RuntimeError("Prediction coordinates do not match submitted protein.")
     confidence=[float(line[60:66]) for line in ca]
-    return {"pdb":pdb,"protein":protein,"sequence_id":p["sequence_id"],"mean_confidence":round(sum(confidence)/len(confidence),2),"method":"ESMFold computational prediction; confidence from CA B-factor field, not experimental validation."}
+    return {"pdb":pdb,"protein":protein,"sequence_id":p["sequence_id"],"mean_confidence":round(sum(confidence)/len(confidence),2),"provider":provider,"method":provider+" computational prediction; confidence from CA B-factor field, not experimental validation."}
 
 def linked_variants(value,accession,start):
     """Only annotate exact forward reference matches; no inferred clinical calls."""
