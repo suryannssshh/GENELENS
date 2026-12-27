@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .analysis import analyze, parse_fasta
 
-app = FastAPI(title="GeneLens", version="0.2.0", description="Research-use DNA analysis API")
+app = FastAPI(title="GeneLens", version="0.4.0", description="Research-use DNA analysis API")
 STATIC = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -19,7 +19,7 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok", "version":"0.2.0"}
+    return {"status":"ok", "version":"0.4.0"}
 
 @app.post("/api/analyze")
 def analyze_sequence(payload: SequenceInput):
@@ -82,3 +82,11 @@ def get_protein(payload: SequenceInput):
 def get_gc_profile(payload: SequenceInput, window: int = Query(50,ge=10,le=1000)):
     try: return {"windows":gc_windows(payload.sequence,window)}
     except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+
+from .research import publications
+
+@app.get("/api/publications")
+def literature(q: str = Query(...,min_length=2,max_length=200)):
+    try: return {"results":publications(q)}
+    except (URLError,TimeoutError,ValueError,KeyError) as exc:
+        raise HTTPException(502,"PubMed lookup unavailable; try again later.") from exc
