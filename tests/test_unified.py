@@ -19,3 +19,26 @@ def test_no_orf():
 
 def test_consent():
     assert TestClient(app).post("/api/fold",json={"sequence":"ATGGCTTAA"}).status_code==422
+
+from unittest.mock import patch
+from io import BytesIO
+from genelens.unified import structure_difference,linked_variants
+def atom(i,aa,x):
+    return f"ATOM  {i:5d}  CA  {aa} A{i:4d}    {x:8.3f}{0:8.3f}{0:8.3f}{1:6.2f}{90:6.2f}\n"
+
+def test_fold_provenance():
+    dna="ATG"+"GCT"*19+"TAA"
+    pdb=atom(1,"MET",0)+"".join(atom(i,"ALA",i) for i in range(2,21))
+    with patch("genelens.unified.urlopen",return_value=BytesIO(pdb.encode())):
+        assert fold(dna)["protein"]=="M"+"A"*19
+    with patch("genelens.unified.urlopen",return_value=BytesIO(pdb.replace("MET","ALA").encode())):
+        with pytest.raises(RuntimeError): fold(dna)
+
+def test_distance():
+    a=atom(1,"MET",0)+atom(2,"ALA",2)
+    b=atom(1,"MET",10)+atom(2,"ALA",13)
+    assert structure_difference(a,b)["distance_rmsd_angstrom"]==1
+
+def test_reference_mismatch():
+    with patch("genelens.research.ncbi",return_value=">ref\nAAAA"):
+        assert linked_variants("CCCC","NC_000001.11",1)["results"]==[]
