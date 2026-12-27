@@ -12,6 +12,7 @@
  <div class="brand"><span class="brand-icon">⌬</span><div><strong>GeneLens</strong><small>Research workspace</small></div></div>
  <div class="nav-label">WORKSPACE</div>
  <a href="#analyzer" class="nav active">◈ &nbsp; Sequence analyzer</a>
+ <a href="#comparison" class="nav">⇄ &nbsp; DNA comparison</a>
  <a href="#results" class="nav">▥ &nbsp; Analysis results</a>
  <a href="/docs" class="nav">⌘ &nbsp; API documentation ↗</a>
  <div class="sidebar-bottom"><span class="online-dot"></span> v0.2 research preview<br><small>No accounts or persistent storage</small></div>
@@ -31,7 +32,8 @@
  <article class="panel"><div class="section-title"><h3>Candidate open reading frames</h3><span class="pill">1-based coordinates</span></div><p class="small">ATG-started, in-frame stop-terminated candidates. Not confirmed genes.</p><div id="orf-table"></div></article>
  <div id="warnings" class="warnings" hidden></div>
  </section>
- <footer>GeneLens v0.2 · Open-source bioinformatics · Educational and research applications only · Not for clinical diagnosis.</footer>
+ <section class="workspace" id="comparison" style="margin-top:32px"><div class="heading"><div><div class="eyebrow subtle">PAIRWISE ALIGNMENT</div><h2>Compare two DNA sequences</h2></div><span class="pill">New feature</span></div><p class="small">Global alignment of same-orientation DNA fragments, up to 2,000 A/C/G/T bases each.</p><div class="result-grid"><div><label for="compare-ref">Reference DNA</label><textarea id="compare-ref" spellcheck="false">ATGGCTTAACCG</textarea></div><div><label for="compare-query">Query DNA</label><textarea id="compare-query" spellcheck="false">ATGACTTAACCG</textarea></div></div><div class="actions"><button id="compare-run" class="primary">Compare sequences</button><span id="compare-status" role="status"></span></div><div id="compare-output" hidden><h3 id="compare-summary"></h3><p class="small">Green = match · Coral = substitution · Gold = gap</p><div id="compare-alignment"></div><div class="tablewrap" style="max-height:360px;overflow:auto"><table><thead><tr><th>Difference</th><th>Ref position</th><th>Query position</th><th>Ref</th><th>Query</th></tr></thead><tbody id="compare-changes"></tbody></table></div><p class="small" id="compare-method"></p><button id="compare-export" class="outline">Download comparison JSON</button></div></section><footer>GeneLens v0.2 · Open-source bioinformatics · Educational and research applications only · Not for clinical diagnosis.</footer>
 </main></div>
 <script src="/static/app.js" defer></script>
+<script src="/static/compare.js" defer></script>
 </body></html>
