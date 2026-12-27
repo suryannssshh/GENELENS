@@ -37,28 +37,29 @@ def translate(seq: str, frame: int = 0) -> str:
     return "".join(CODONS.get(seq[i:i+3], "X") for i in range(frame, len(seq)-2, 3))
 
 def find_orfs(seq: str, minimum_amino_acids: int = 1, max_results: int = 200) -> list[dict]:
-    result = []
+    import heapq
+    candidates = []
     n = len(seq)
     for strand, oriented in (("+", seq), ("-", reverse_complement(seq))):
         for frame in range(3):
-            for start in range(frame, len(oriented)-2, 3):
-                if oriented[start:start+3] != "ATG":
-                    continue
-                for stop in range(start+3, len(oriented)-2, 3):
-                    if oriented[stop:stop+3] not in STOPS:
-                        continue
-                    protein = translate(oriented[start:stop+3])
-                    aa_length = len(protein) - 1
-                    if aa_length >= minimum_amino_acids:
-                        if strand == "+":
-                            s, e = start+1, stop+3
-                        else:
-                            s, e = n-(stop+3)+1, n-start
-                        result.append({"strand":strand,"frame":frame+1,"start":s,"end":e,
-                                       "amino_acids":aa_length,"protein":protein})
-                    break
-    result.sort(key=lambda x:(-x["amino_acids"], x["start"], x["strand"]))
-    return result[:max_results]
+            stop = None
+            last = frame + 3 * ((len(oriented)-3-frame)//3)
+            for pos in range(last, frame-1, -3):
+                codon = oriented[pos:pos+3]
+                if codon in STOPS:
+                    stop = pos
+                elif codon == "ATG" and stop is not None:
+                    aa = (stop-pos)//3
+                    if aa >= minimum_amino_acids:
+                        a,b = (pos+1,stop+3) if strand=="+" else (n-stop-2,n-pos)
+                        candidates.append((aa,a,b,strand,frame,pos,stop))
+    selected = heapq.nsmallest(max_results,candidates,key=lambda x:(-x[0],x[1],x[3]))
+    result = []
+    for aa,a,b,strand,frame,pos,stop in selected:
+        oriented = seq if strand=="+" else reverse_complement(seq)
+        result.append({"strand":strand,"frame":frame+1,"start":a,"end":b,
+                       "amino_acids":aa,"protein":translate(oriented[pos:stop+3])})
+    return result
 
 def analyze(value: str) -> dict:
     seq = clean_sequence(value)
