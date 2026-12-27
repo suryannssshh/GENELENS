@@ -38,7 +38,7 @@ def blast_status(rid):
         if hs is None: continue
         n=int(hs.findtext("Hsp_align-len","0"))
         start=int(hs.findtext("Hsp_query-from","0")); end=int(hs.findtext("Hsp_query-to","0"))
-        hits.append({"accession":h.findtext("Hit_accession"),"description":h.findtext("Hit_def"),"identity":round(100*int(hs.findtext("Hsp_identity","0"))/n,2) if n else None,"coverage":round(100*(abs(end-start)+1)/qlen,2) if qlen else None,"evalue":hs.findtext("Hsp_evalue"),"bit_score":hs.findtext("Hsp_bit-score")})
+        hits.append({"accession":h.findtext("Hit_accession"),"hit_id":h.findtext("Hit_id"),"subject_start":int(hs.findtext("Hsp_hit-from","0")),"subject_end":int(hs.findtext("Hsp_hit-to","0")),"query_start":start,"query_end":end,"description":h.findtext("Hit_def"),"identity":round(100*int(hs.findtext("Hsp_identity","0"))/n,2) if n else None,"coverage":round(100*(abs(end-start)+1)/qlen,2) if qlen else None,"evalue":hs.findtext("Hsp_evalue"),"bit_score":hs.findtext("Hsp_bit-score")})
     return {"status":"READY","hits":hits,"note":"Identity and coverage describe the first reported HSP, not combined hit coverage. Similarity is not definitive organism identification."}
 
 def variants(term):
