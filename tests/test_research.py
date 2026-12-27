@@ -28,7 +28,7 @@ def test_gc():
 def test_home_assets():
     r=client.get("/")
     assert r.status_code==200
-    for name in ("compare","research"):
+    for name in ("unified",):
         assert client.get("/static/"+name+".js").status_code==200
         assert name+".js" in r.text
 
