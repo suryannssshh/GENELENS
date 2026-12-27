@@ -18,7 +18,7 @@ jobs:
                   return r.read().decode()
           for i in range(5):
               try:
-                  assert json.loads(get('/api/health'))['version']=='0.4.0'
+                  assert json.loads(get('/api/health'))['version']=='0.5.0'
                   break
               except Exception:
                   if i==4: raise
@@ -38,4 +38,10 @@ jobs:
           papers=json.loads(get('/api/publications?'+urllib.parse.urlencode({'q':'BRCA1 DNA repair'})))['results']
           assert papers and all(p['id'] and p['title'] for p in papers)
           print('Live PubMed passed',flush=True)
+          variants=json.loads(get('/api/variants?'+urllib.parse.urlencode({'q':'BRCA1[gene]'})))['results']
+          assert variants and all(v['id'] and v['title'] for v in variants)
+          print('Live ClinVar passed',flush=True)
+          pdb=json.loads(get('/api/structure/1CRN'))
+          assert pdb['id']=='1CRN' and pdb['title']
+          print('Live RCSB metadata passed',flush=True)
           PY
