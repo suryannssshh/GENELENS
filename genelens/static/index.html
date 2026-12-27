@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071b1e">
+<title>GeneLens | Sequence Analysis Workspace</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+ <div class="brand"><span class="brand-icon">⌬</span><div><strong>GeneLens</strong><small>Research workspace</small></div></div>
+ <div class="nav-label">WORKSPACE</div>
+ <a href="#analyzer" class="nav active">◈ &nbsp; Sequence analyzer</a>
+ <a href="#results" class="nav">▥ &nbsp; Analysis results</a>
+ <a href="/docs" class="nav">⌘ &nbsp; API documentation ↗</a>
+ <div class="sidebar-bottom"><span class="online-dot"></span> v0.2 research preview<br><small>No accounts or persistent storage</small></div>
+</aside>
+<main>
+ <header class="topbar"><div><span class="breadcrumb">Workspace</span><span class="slash"> / </span><span>Sequence analyzer</span></div><span class="top-tag">RESEARCH USE ONLY</span></header>
+ <section class="hero"><div class="eyebrow">GENELENS · MOLECULAR BIOINFORMATICS</div><h1>Explore DNA, <em>discover patterns.</em></h1><p>A streamlined workspace for nucleotide composition, reverse complements, RNA transcription, six-frame translation, and candidate open reading frames.</p></section>
+ <section class="workspace" id="analyzer"><div class="heading"><div><div class="eyebrow subtle">01 / INPUT</div><h2>Your sequence</h2></div><span class="pill">IUPAC DNA accepted</span></div>
+  <div class="tabrow"><button id="manual-tab" class="tab selected" type="button">Manual input</button><button id="fasta-tab" class="tab" type="button">FASTA file upload</button></div>
+  <div id="manual-panel"><label for="sequence">DNA sequence</label><textarea id="sequence" spellcheck="false" placeholder="Paste A, T, G, C or IUPAC ambiguous nucleotide symbols...">ATGGCTTAACCG</textarea><div class="under-input"><span>Whitespace is ignored · Up to 1,000,000 bases</span><button class="text-button" id="example" type="button">↺ Load example</button></div></div>
+  <div id="fasta-panel" hidden><label for="fasta">Upload FASTA (.fasta, .fa, .fna or .txt)</label><div class="dropzone"><div class="upload-icon">↑</div><input type="file" id="fasta" accept=".fa,.fasta,.fna,.txt,text/plain"><p>Choose a FASTA file to analyze</p><small>Up to 2 MB and 30 records. Sequence analysis only; files are not saved.</small></div></div>
+  <div class="actions"><button id="run" type="button" class="primary">▶ &nbsp; Run analysis</button><span id="status" role="status" aria-live="polite">Ready for analysis</span></div>
+ </section>
+ <section id="results" class="results" hidden><div class="heading"><div><div class="eyebrow subtle">02 / OUTPUT</div><h2>Analysis results</h2></div><button id="download" class="outline" type="button">↓ Download JSON</button></div><div id="record-switcher"></div><div class="stats"><div class="stat"><div class="stat-label">SEQUENCE LENGTH</div><div class="stat-value" id="length">—</div><div class="stat-foot">base pairs</div></div><div class="stat"><div class="stat-label">GC CONTENT</div><div class="stat-value" id="gc">—</div><div class="stat-foot">among known bases</div></div><div class="stat"><div class="stat-label">AT CONTENT</div><div class="stat-value" id="at">—</div><div class="stat-foot">among known bases</div></div><div class="stat"><div class="stat-label">CANDIDATE ORFs</div><div class="stat-value" id="orfs-count">—</div><div class="stat-foot">ATG to stop codon</div></div></div>
+ <div class="result-grid"><article class="panel"><h3>Nucleotide distribution</h3><p class="small">Composition of the submitted DNA sequence</p><div id="base-chart"></div><div id="ambiguous-note" class="small"></div></article><article class="panel"><h3>Derived sequences</h3><div class="seq-row"><div class="seq-name">Reverse complement <button data-copy="reverse" type="button">Copy</button></div><pre id="reverse"></pre></div><div class="seq-row"><div class="seq-name">RNA transcript <button data-copy="rna" type="button">Copy</button></div><pre id="rna"></pre></div></article></div>
+ <article class="panel"><div class="section-title"><h3>Six-frame translation</h3><span class="pill">Standard genetic code</span></div><p class="small">Stop codons shown as *; codons with ambiguity as X.</p><div id="frames" class="frame-grid"></div></article>
+ <article class="panel"><div class="section-title"><h3>Candidate open reading frames</h3><span class="pill">1-based coordinates</span></div><p class="small">ATG-started, in-frame stop-terminated candidates. Not confirmed genes.</p><div id="orf-table"></div></article>
+ <div id="warnings" class="warnings" hidden></div>
+ </section>
+ <footer>GeneLens v0.2 · Open-source bioinformatics · Educational and research applications only · Not for clinical diagnosis.</footer>
+</main></div>
+<script src="/static/app.js" defer></script>
+</body></html>
