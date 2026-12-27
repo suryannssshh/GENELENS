@@ -1,0 +1,56 @@
+name: Advanced live verification
+on:
+  push:
+    paths: ['.github/workflows/advanced-live.yml']
+  workflow_dispatch:
+jobs:
+  blast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Public reference BLAST
+        run: |
+          python - <<'PY'
+          import urllib.request,json,time
+          base='https://genelens-v02.onrender.com'
+          def get(path,payload=None):
+              req=urllib.request.Request(base+path,data=json.dumps(payload).encode() if payload else None,headers={'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=90) as r:return json.load(r)
+          ref=get('/api/reference?accession=NM_007294.4')
+          assert 'NM_007294.4' in ref['name']
+          seq=ref['sequence'][200:700]
+          d=get('/api/blast',{'sequence':seq,'consent':True})
+          print('Public reference submitted:',d['rid'],flush=True)
+          for _ in range(18):
+              time.sleep(65)
+              result=get('/api/blast/'+d['rid'])
+              print(result['status'],flush=True)
+              if result['status']=='READY':
+                  assert any(h['identity']>=95 and h['coverage']>=90 for h in result['hits']),result
+                  print('BLAST verified with high identity public reference match',flush=True)
+                  break
+              assert result['status']=='WAITING',result
+          else: raise AssertionError('BLAST still waiting')
+          PY
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install playwright
+      - run: playwright install --with-deps chromium
+      - name: Render actual PDB coordinates
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch(args=['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'])
+              page=b.new_page()
+              page.goto('https://genelens-v02.onrender.com',timeout=120000)
+              page.locator('#pdb-run').click()
+              page.wait_for_function("document.getElementById('pdb-status').textContent==='Structure loaded'",timeout=90000)
+              assert page.locator('#molecule canvas').count()>0
+              page.locator('#pdb-stick').click()
+              page.locator('#pdb-cartoon').click()
+              page.locator('#pdb-reset').click()
+              print('3D viewer rendered canvas and accepted representation controls')
+              b.close()
+          PY
