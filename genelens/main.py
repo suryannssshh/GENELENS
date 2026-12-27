@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .analysis import analyze, parse_fasta
 
-app = FastAPI(title="GeneLens", version="0.4.0", description="Research-use DNA analysis API")
+app = FastAPI(title="GeneLens", version="0.5.0", description="Research-use DNA analysis API")
 STATIC = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -19,7 +19,7 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok", "version":"0.4.0"}
+    return {"status":"ok", "version":"0.5.0"}
 
 @app.post("/api/analyze")
 def analyze_sequence(payload: SequenceInput):
@@ -90,3 +90,51 @@ def literature(q: str = Query(...,min_length=2,max_length=200)):
     try: return {"results":publications(q)}
     except (URLError,TimeoutError,ValueError,KeyError) as exc:
         raise HTTPException(502,"PubMed lookup unavailable; try again later.") from exc
+
+from .advanced import blast_submit,blast_status,variants,structure
+from xml.etree.ElementTree import ParseError
+from threading import Lock
+from time import monotonic
+_blast_lock=Lock()
+_last_submit=0
+_poll_times={}
+
+class BlastInput(BaseModel):
+    sequence: str = Field(...,max_length=10000)
+    consent: bool = False
+
+@app.post("/api/blast")
+def submit_blast(payload: BlastInput):
+    global _last_submit
+    if not payload.consent: raise HTTPException(422,"Consent to send sequence to NCBI is required.")
+    with _blast_lock:
+        now=monotonic()
+        if now-_last_submit<10: raise HTTPException(429,"Wait 10 seconds before submitting another search.")
+        _last_submit=now
+    try: return blast_submit(payload.sequence)
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+    except (URLError,TimeoutError,RuntimeError) as exc: raise HTTPException(502,"NCBI BLAST submission unavailable.") from exc
+
+@app.get("/api/blast/{rid}")
+def check_blast(rid: str):
+    with _blast_lock:
+        now=monotonic()
+        for key in list(_poll_times):
+            if now-_poll_times[key]>86400: del _poll_times[key]
+        if now-_poll_times.get(rid,-1000)<60: raise HTTPException(429,"Poll each BLAST request at most once per minute.")
+        if len(_poll_times)>=10000: raise HTTPException(503,"Too many active searches.")
+        _poll_times[rid]=now
+    try: return blast_status(rid)
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+    except (URLError,TimeoutError,ParseError) as exc: raise HTTPException(502,"NCBI BLAST results unavailable.") from exc
+
+@app.get("/api/variants")
+def get_variants(q: str=Query(...,min_length=2,max_length=200)):
+    try: return {"results":variants(q)}
+    except (URLError,TimeoutError,ValueError,KeyError) as exc: raise HTTPException(502,"ClinVar unavailable.") from exc
+
+@app.get("/api/structure/{pdb}")
+def get_structure(pdb: str):
+    try: return structure(pdb)
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+    except (URLError,TimeoutError,KeyError) as exc: raise HTTPException(502,"PDB entry unavailable.") from exc
