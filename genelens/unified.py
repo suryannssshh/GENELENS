@@ -39,3 +39,40 @@ def fold(value):
         raise RuntimeError("Prediction coordinates do not match submitted protein.")
     confidence=[float(line[60:66]) for line in ca]
     return {"pdb":pdb,"protein":protein,"sequence_id":p["sequence_id"],"mean_confidence":round(sum(confidence)/len(confidence),2),"method":"ESMFold computational prediction; confidence from CA B-factor field, not experimental validation."}
+
+def linked_variants(value,accession,start):
+    """Only annotate exact forward reference matches; no inferred clinical calls."""
+    import re,json
+    from .research import ncbi
+    seq=normalize(value)
+    if not re.fullmatch(r"(?:NM|NR|NC|NG)_[0-9]+\.[0-9]+",accession): raise ValueError("Versioned RefSeq accession required.")
+    if start<1: raise ValueError("Invalid reference coordinate.")
+    raw=ncbi("efetch.fcgi",db="nuccore",id=accession,rettype="fasta",retmode="text",seq_start=start,seq_stop=start+len(seq)-1)
+    actual=parse_fasta(raw,max_records=1)[0][1]
+    if actual!=seq: return {"results":[],"note":"Input does not exactly match this reference interval; no variant assertions assigned."}
+    # ClinVar nucleotide HGVS uses transcript coding coordinates, not raw transcript offsets.
+    # Restrict to genomic RefSeq records and exact genomic HGVS substitutions.
+    if not accession.startswith("NC_"): return {"results":[],"note":"Exact transcript match established; coding-coordinate mapping is not implemented."}
+    ids=json.loads(ncbi("esearch.fcgi",db="clinvar",term=accession+"[All Fields]",retmax=100,retmode="json"))["esearchresult"]["idlist"]
+    if not ids:return {"results":[],"note":"No records in bounded accession search."}
+    records=json.loads(ncbi("esummary.fcgi",db="clinvar",id=",".join(ids),retmode="json"))["result"]
+    out=[]
+    for i in ids:
+        r=records[i]
+        # Only exact genomic HGVS in the returned record, never infer from gene name.
+        for m in re.finditer(re.escape(accession)+r":g\.(\d+)([ACGT])>([ACGT])",json.dumps(r)):
+            pos=int(m.group(1))
+            if start<=pos<start+len(seq) and seq[pos-start]==m.group(2):
+                c=r.get("germline_classification") or r.get("clinical_significance") or {}
+                out.append({"id":i,"hgvs":m.group(0),"significance":c.get("description","Not reported"),"url":"https://www.ncbi.nlm.nih.gov/clinvar/variation/"+i+"/"})
+    return {"results":list({x["hgvs"]:x for x in out}.values()),"note":"Known substitutions within exact reference interval, not variants detected in your input. Bounded first 100 accession records; absence is not evidence of absence."}
+
+def structure_difference(a,b):
+    """Compare intramolecular CA distances, invariant to rotation/translation."""
+    import math
+    def coords(p):
+        return [tuple(float(l[i:i+8]) for i in (30,38,46)) for l in p.splitlines() if l.startswith("ATOM  ") and l[12:16].strip()=="CA"]
+    x,y=coords(a),coords(b)
+    if len(x)!=len(y) or not 2<=len(x)<=400: raise ValueError("Equal-length candidate proteins required for position-wise structural comparison.")
+    errors=[(math.dist(x[i],x[j])-math.dist(y[i],y[j]))**2 for i in range(len(x)) for j in range(i)]
+    return {"distance_rmsd_angstrom":round(math.sqrt(sum(errors)/len(errors)),3),"residues":len(x),"note":"CA pairwise distance RMS difference, not superposed coordinate RMSD. Assumes corresponding residue positions; predictions may be uncertain."}
