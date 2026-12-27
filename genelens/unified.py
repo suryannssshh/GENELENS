@@ -29,8 +29,13 @@ def fold(value):
     if not p["fold_eligible"]: raise ValueError("No eligible complete candidate protein (20–400 residues).")
     protein=p["protein"]
     req=Request("https://api.esmatlas.com/foldSequence/v1/pdb/",data=protein.encode(),headers={"Content-Type":"text/plain","User-Agent":"GeneLens/0.6"})
-    with urlopen(req,timeout=90) as r:
-        pdb=r.read(3_000_001).decode()
+    try:
+        with urlopen(req,timeout=90) as r:
+            pdb=r.read(3_000_001).decode()
+    except OSError as exc:
+        import logging
+        logging.getLogger(__name__).warning("ESMFold upstream failure: %s",type(exc).__name__+":"+str(exc))
+        raise
     if len(pdb)>3_000_000: raise RuntimeError("Prediction too large.")
     from .analysis import CODONS
     aa3=dict(zip("ALA CYS ASP GLU PHE GLY HIS ILE LYS LEU MET ASN PRO GLN ARG SER THR VAL TRP TYR".split(),"ACDEFGHIKLMNPQRSTVWY"))
@@ -53,7 +58,7 @@ def linked_variants(value,accession,start):
     # ClinVar nucleotide HGVS uses transcript coding coordinates, not raw transcript offsets.
     # Restrict to genomic RefSeq records and exact genomic HGVS substitutions.
     if not accession.startswith("NC_"): return {"results":[],"note":"Exact transcript match established; coding-coordinate mapping is not implemented."}
-    ids=json.loads(ncbi("esearch.fcgi",db="clinvar",term=accession+"[All Fields]",retmax=100,retmode="json"))["esearchresult"]["idlist"]
+    ids=json.loads(ncbi("esearch.fcgi",db="clinvar",term=accession+"[All Fields] AND "+str(start)+":"+str(start+len(seq)-1)+"[ChrPos]",retmax=20,retmode="json"))["esearchresult"]["idlist"]
     if not ids:return {"results":[],"note":"No records in bounded accession search."}
     records=json.loads(ncbi("esummary.fcgi",db="clinvar",id=",".join(ids),retmode="json"))["result"]
     out=[]
@@ -65,7 +70,7 @@ def linked_variants(value,accession,start):
             if start<=pos<start+len(seq) and seq[pos-start]==m.group(2):
                 c=r.get("germline_classification") or r.get("clinical_significance") or {}
                 out.append({"id":i,"hgvs":m.group(0),"significance":c.get("description","Not reported"),"url":"https://www.ncbi.nlm.nih.gov/clinvar/variation/"+i+"/"})
-    return {"results":list({x["hgvs"]:x for x in out}.values()),"note":"Known substitutions within exact reference interval, not variants detected in your input. Bounded first 100 accession records; absence is not evidence of absence."}
+    return {"results":list({x["hgvs"]:x for x in out}.values()),"note":"Known substitutions within exact reference interval, not variants detected in your input. Bounded first 20 interval search records; absence is not evidence of absence."}
 
 def structure_difference(a,b):
     """Compare intramolecular CA distances, invariant to rotation/translation."""
