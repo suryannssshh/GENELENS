@@ -31,3 +31,10 @@ def test_home_assets():
     for name in ("compare","research"):
         assert client.get("/static/"+name+".js").status_code==200
         assert name+".js" in r.text
+
+def test_publications():
+    responses=[json.dumps({"esearchresult":{"idlist":["123"]}}),json.dumps({"result":{"123":{"title":"Example paper","source":"Journal","pubdate":"2025"}}})]
+    with patch("genelens.research.ncbi",side_effect=responses):
+        r=client.get("/api/publications",params={"q":"DNA repair"})
+    assert r.status_code==200
+    assert r.json()["results"][0]["title"]=="Example paper"
