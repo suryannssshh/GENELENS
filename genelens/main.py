@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .analysis import analyze, parse_fasta
 
-app = FastAPI(title="GeneLens", version="0.5.0", description="Research-use DNA analysis API")
+app = FastAPI(title="GeneLens", version="0.6.0", description="Research-use DNA analysis API")
 STATIC = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
@@ -19,7 +19,7 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok", "version":"0.5.0"}
+    return {"status":"ok", "version":"0.6.0"}
 
 @app.post("/api/analyze")
 def analyze_sequence(payload: SequenceInput):
@@ -138,3 +138,25 @@ def get_structure(pdb: str):
     try: return structure(pdb)
     except ValueError as exc: raise HTTPException(422,str(exc)) from exc
     except (URLError,TimeoutError,KeyError) as exc: raise HTTPException(502,"PDB entry unavailable.") from exc
+
+from .unified import profile,paired,fold
+class UnifiedInput(BaseModel):
+    sequence: str = Field(...,max_length=20000)
+    other: str | None = Field(None,max_length=20000)
+    consent: bool = False
+
+@app.post("/api/workspace")
+def workspace(payload: UnifiedInput):
+    try:
+        return paired(payload.sequence,payload.other) if payload.other is not None else {"profiles":[profile(payload.sequence)]}
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+
+_fold_lock=Lock()
+@app.post("/api/fold")
+def predict_fold(payload: UnifiedInput):
+    if not payload.consent: raise HTTPException(422,"External prediction consent required.")
+    if not _fold_lock.acquire(blocking=False): raise HTTPException(429,"Prediction busy; retry later.")
+    try: return fold(payload.sequence)
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+    except (URLError,TimeoutError,RuntimeError) as exc: raise HTTPException(502,"Sequence-specific prediction unavailable; no substitute structure used.") from exc
+    finally: _fold_lock.release()
