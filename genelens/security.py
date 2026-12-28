@@ -45,14 +45,16 @@ class PublicGuard:
         self.active += 1
         try:
             if scope["method"] in ("POST","PUT","PATCH"):
-                limit = 6500000 if path=="/api/structure-difference" else 100000
+                limit = 1000000 if path=="/api/structure-difference" else 100000
+                deadline = monotonic()+10
                 body = bytearray()
                 while True:
-                    try: message = await asyncio.wait_for(receive(), timeout=10)
+                    try: message = await asyncio.wait_for(receive(), timeout=max(0,deadline-monotonic()))
                     except asyncio.TimeoutError: return await reject(408,"Request timed out.")
                     if message["type"]=="http.disconnect": return
-                    body.extend(message.get("body",b""))
-                    if len(body)>limit: return await reject(413,"Request too large.")
+                    chunk=message.get("body",b"")
+                    if len(body)+len(chunk)>limit: return await reject(413,"Request too large.")
+                    body.extend(chunk)
                     if not message.get("more_body"): break
                 delivered=False
                 async def replay():
