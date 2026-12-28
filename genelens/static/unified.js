@@ -3,6 +3,7 @@
   let pair = false,
     report = null;
   let current;
+  let want3D = false;
   const tab = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
     n.toString(16).padStart(2, "0"),
   ).join("");
@@ -27,6 +28,8 @@
     current?.abort();
     current = undefined;
     report = null;
+    want3D = false;
+    e("structure-hint").replaceChildren();
     if (resetConsent) e("consent").checked = false;
     e("output").hidden = true;
     e("comparison").replaceChildren();
@@ -84,6 +87,48 @@
     node("h3", title, n);
     return n;
   }
+  // Every "no 3D view" outcome names its own reason. A failed search is never
+  // reported as "no match".
+  function notice(parent, title, text) {
+    const n = node("div", "", parent);
+    n.className = "notice";
+    node("strong", title, n);
+    node("p", text, n);
+    return n;
+  }
+  function show3D() {
+    const target = document.querySelector("#profiles .structure-panel");
+    if (!target) return;
+    target.scrollIntoView({ block: "start" });
+    target.focus({ preventScroll: true });
+  }
+  function hint3D(title, text, focusId) {
+    e("structure-hint").replaceChildren();
+    notice(e("structure-hint"), title, text);
+    e(focusId).focus({ preventScroll: true });
+    e("structure-hint").scrollIntoView({ block: "center" });
+  }
+  e("view-3d").onclick = () => {
+    e("structure-hint").replaceChildren();
+    const empty = ["dna-a", ...(pair ? ["dna-b"] : [])].find(
+      (id) => !e(id).value.trim(),
+    );
+    if (empty)
+      return hint3D(
+        "Add a DNA sequence first",
+        "Paste a sequence or choose “Try public ubiquitin example”, then select View 3D structure again.",
+        empty,
+      );
+    if (!e("consent").checked)
+      return hint3D(
+        "Permission needed to search for a 3D structure",
+        "Tick the “Allow external” box above, then select View 3D structure again. The box clears whenever the sequence changes, so tick it last.",
+        "consent",
+      );
+    if (report) return show3D();
+    want3D = true;
+    if (!e("analyze").disabled) e("analyze").click();
+  };
   function mode(v) {
     if (pair !== v) clearRun();
     pair = v;
@@ -107,7 +152,7 @@
     e("dna-a").value = dna;
     e("dna-b").value = dna.slice(0, -6) + "GCTTAA";
     e("status").textContent =
-      "Public example loaded: synthetic DNA encoding ubiquitin. Enable external search to retrieve structures.";
+      "Public example loaded: synthetic DNA encoding ubiquitin. To see its 3D structure, tick the “Allow external” box, then select View 3D structure.";
   };
   e("single").onclick = () => mode(false);
   e("pair").onclick = () => mode(true);
@@ -268,6 +313,7 @@
   }
   async function showMatches(signal, p, out) {
     const status = node("p", "Searching experimental PDB structures…", out);
+    let matched;
     try {
       const d = await req(signal, "/api/structure-matches", {
         sequence: p.dna.sequence,
@@ -276,7 +322,8 @@
       if (d.sequence_id !== p.sequence_id || d.protein !== p.protein)
         throw Error("Sequence mismatch");
       p.structure_matches = d;
-      status.textContent = d.note;
+      matched = d.results[0];
+      status.textContent = matched ? d.note : "";
       for (const h of d.results) {
         const a = node("a", h.pdb_id + " · " + h.name, out);
         a.href = h.url;
@@ -304,7 +351,11 @@
         );
       }
       if (!d.results.length) {
-        node("p", "No significant experimental match found.", out);
+        notice(
+          out,
+          "No matching 3D structure found",
+          "The Protein Data Bank returned no experimental structure similar enough to this candidate protein. Many proteins have never had their structure solved. GeneLens does not show an unrelated structure instead.",
+        );
         return;
       }
       const h = d.results[0];
@@ -352,7 +403,25 @@
         v.render();
       };
     } catch (err) {
-      status.textContent = "Structure search/viewer: " + err.message;
+      if (signal.aborted) return;
+      if (matched)
+        notice(
+          out,
+          "Match found, but the 3D view could not load",
+          err.message +
+            ". Open " +
+            matched.pdb_id +
+            " with the link above to see it on the RCSB website.",
+        );
+      else {
+        status.textContent = "";
+        notice(
+          out,
+          "3D structure search could not be completed",
+          err.message.replace(/\.?$/, ".") +
+            " This does not mean that no structure exists. Please try again in a minute.",
+        );
+      }
     }
   }
   function metrics(parent, items) {
@@ -490,11 +559,14 @@
     node("pre", d.sequence, details);
     for (const [k, v] of Object.entries(d.frames))
       node("pre", k + ": " + v, details);
+    const f = panel(box, "3D structure · closest experimental match");
+    f.classList.add("structure-panel");
+    f.tabIndex = -1;
     const b = panel(box, "Sequence identification");
-    const f = panel(box, "Closest experimental protein structures");
     return { b, f };
   }
   e("analyze").onclick = async () => {
+    const jump = want3D;
     clearRun(false);
     current = new AbortController();
     const { signal } = current;
@@ -540,6 +612,7 @@
       e("status").textContent = consent
         ? "Server analysis complete. external research running"
         : "Server analysis complete";
+      if (jump || want3D) show3D();
       const tasks = [];
       for (let i = 0; i < panels.length; i++) {
         const p = result.profiles[i],
@@ -566,12 +639,18 @@
             if (consent && p.protein.length >= 25)
               await showMatches(signal, p, v.f);
             else
-              node(
-                "p",
-                p.protein.length >= 25
-                  ? "External search not authorized."
-                  : "Candidate protein requires at least 25 residues.",
+              notice(
                 v.f,
+                p.protein.length >= 25
+                  ? "3D structure not searched yet"
+                  : "No 3D structure available for this sequence",
+                p.protein.length >= 25
+                  ? "Tick the “Allow external” box, then select View 3D structure."
+                  : p.protein
+                    ? "The longest candidate protein has only " +
+                      p.protein.length +
+                      " amino acids. At least 25 are needed for a reliable structure search."
+                    : "No complete protein-coding region was found, so there is no protein to match.",
               );
           }
         })(),
@@ -583,7 +662,10 @@
     } catch (err) {
       if (!signal.aborted) e("status").textContent = err.message;
     } finally {
-      if (!signal.aborted) button.disabled = false;
+      if (!signal.aborted) {
+        button.disabled = false;
+        want3D = false;
+      }
     }
   };
   e("export").onclick = () => {
