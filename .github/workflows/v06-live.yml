@@ -58,19 +58,14 @@ jobs:
           dna=''.join(codons[a] for a in protein)+'TAA'
           w=api('/api/workspace',{'sequence':dna})['profiles'][0]
           assert w['protein']==protein
-          for attempt in range(3):
-              try:
-                  a=api('/api/fold',{'sequence':dna,'consent':True})
-                  break
-              except urllib.error.HTTPError as exc:
-                  print('Prediction HTTP',exc.code,exc.read().decode(),flush=True)
-                  if attempt==2 or exc.code not in (429,502,503,504):raise
-                  time.sleep(30)
-          assert a['protein']==protein and a['sequence_id']==w['sequence_id'] and 'ATOM' in a['pdb']
-          print('Real ESMFold prediction verified against UniProt P0CG47 domain',flush=True)
-          d=api('/api/structure-difference',{'a':a['pdb'],'b':a['pdb']})
-          assert d['distance_rmsd_angstrom']==0
-          print('Real predicted coordinates self-comparison passed',flush=True)
+          a=api('/api/structure-matches',{'sequence':dna,'consent':True})
+          assert a['protein']==protein and a['sequence_id']==w['sequence_id']
+          assert a['results'] and a['results'][0]['methods']
+          print('Experimental structure match:',a['results'][0],flush=True)
+          pair=api('/api/workspace',{'sequence':dna,'other':dna[:-6]+'GCTTAA'})
+          assert len(pair['profiles'])==2 and pair['alignment']['identity_percent']<100
+          assert pair['profiles'][0]['protein']!=pair['profiles'][1]['protein']
+          print('Independent protein profiles and DNA comparison passed')
           PY
   variants:
     runs-on: ubuntu-latest
