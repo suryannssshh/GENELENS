@@ -1,0 +1,10 @@
+*
+!requirements-render.txt
+!scripts/
+scripts/*
+!scripts/prepare_viewer.py
+!genelens/
+!genelens/**
+genelens/**/__pycache__/
+genelens/**/*.pyc
+genelens/static/3dmol*

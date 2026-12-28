@@ -82,5 +82,7 @@ def structure_difference(a,b):
         return [tuple(float(l[i:i+8]) for i in (30,38,46)) for l in p.splitlines() if l.startswith("ATOM  ") and l[12:16].strip()=="CA"]
     x,y=coords(a),coords(b)
     if len(x)!=len(y) or not 2<=len(x)<=400: raise ValueError("Equal-length candidate proteins required for position-wise structural comparison.")
+    if not all(math.isfinite(n) and abs(n) < 10000 for point in x+y for n in point):
+        raise ValueError("Invalid PDB coordinates.")
     errors=[(math.dist(x[i],x[j])-math.dist(y[i],y[j]))**2 for i in range(len(x)) for j in range(i)]
     return {"distance_rmsd_angstrom":round(math.sqrt(sum(errors)/len(errors)),3),"residues":len(x),"note":"CA pairwise distance RMS difference, not superposed coordinate RMSD. Assumes corresponding residue positions; predictions may be uncertain."}

@@ -9,3 +9,7 @@ dist/
 build/
 *.egg-info/
 .DS_Store
+
+# Verified build outputs from scripts/prepare_viewer.py
+genelens/static/3dmol-3.0.0.min.js
+genelens/static/3dmol-license.txt

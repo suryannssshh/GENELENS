@@ -1,0 +1,34 @@
+name: GeneLens beta health and headers
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
+permissions: {}
+jobs:
+  availability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check application health and privacy headers without sending sequence data
+        run: |
+          python - <<'PY'
+          import json, time, urllib.request
+          base = "https://genelens-v02.onrender.com"
+          for attempt in range(2):
+              try:
+                  with urllib.request.urlopen(base + "/api/health", timeout=90) as r:
+                      assert r.geturl() == base + "/api/health" and r.status == 200
+                      assert json.load(r)["status"] == "ok"
+                      assert "no-store" in r.headers.get("Cache-Control", "")
+                  with urllib.request.urlopen(base + "/", timeout=20) as r:
+                      assert r.geturl() == base + "/" and r.status == 200
+                      assert "script-src 'self';" in r.headers.get("Content-Security-Policy", "")
+                      assert r.headers.get("X-Frame-Options") == "DENY"
+                      assert r.headers.get("Referrer-Policy") == "no-referrer"
+                      assert b"GeneLens" in r.read()
+                  print("Homepage, health and security headers verified")
+                  break
+              except Exception:
+                  if attempt: raise
+                  time.sleep(15)
+          PY

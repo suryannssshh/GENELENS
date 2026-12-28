@@ -14,10 +14,14 @@ def fetch(url,data=None):
     return b.decode()
 
 BLAST="https://blast.ncbi.nlm.nih.gov/Blast.cgi"
-def blast_submit(sequence):
+def validate_blast(sequence):
     s=clean_sequence(sequence)
     if not 30<=len(s)<=5000 or set(s)-set("ACGT"):
         raise ValueError("Use 30–5000 unambiguous DNA bases.")
+    return s
+
+def blast_submit(sequence):
+    s=validate_blast(sequence)
     result=fetch(BLAST,urlencode({"CMD":"Put","PROGRAM":"blastn","DATABASE":"nt","QUERY":s,"HITLIST_SIZE":10,"MEGABLAST":"on"}).encode())
     rid=re.search(r"RID\s*=\s*([A-Z0-9-]+)",result)
     if not rid: raise RuntimeError("NCBI did not return a search ID.")

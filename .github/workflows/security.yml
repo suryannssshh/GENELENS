@@ -9,12 +9,52 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - run: pip install . pytest httpx pip-audit bandit
-      - run: python -m pytest -q
-      - run: pip-audit
-      - run: bandit -r genelens -ll
+      - name: Scan reachable history for secrets with redaction
+        run: |
+          curl --fail --silent --show-error --location --retry 2 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o /tmp/gitleaks.tar.gz
+          echo '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  /tmp/gitleaks.tar.gz' | sha256sum --check
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --log-opts=--all .
+      - name: Test pinned production packages
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r requirements-render.txt
+          python -m pip check
+          python -m pip install pytest httpx
+          python -m pytest -q
+      - name: Audit dependencies and application code at all severities
+        run: |
+          python -m pip install pip-audit bandit
+          pip-audit -r requirements-render.txt --disable-pip --no-deps --strict
+          pip-audit
+          bandit -r genelens scripts/prepare_viewer.py
+  browser-privacy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Build production image and verify nonroot execution
+        run: |
+          docker build -t genelens-check .
+          test "$(docker run --rm genelens-check id -u)" = 10001
+          docker run -d --name beta -p 127.0.0.1:8113:8000 genelens-check
+          curl --fail --retry 8 --retry-connrefused http://127.0.0.1:8113/api/health
+          curl --fail http://127.0.0.1:8113/static/3dmol-3.0.0.min.js -o /dev/null
+      - name: Check browser consent and cancellation with mock providers
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps --only-shell chromium
+          python scripts/browser_privacy.py

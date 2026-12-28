@@ -1,1 +1,131 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GeneLens — Sequence intelligence</title><link rel="stylesheet" href="/static/style.css?v=061"></head><body><main style="max-width:1100px"><header class="topbar"><strong>⌬ GeneLens <span class="pill">v0.6</span></strong><span class="top-tag">RESEARCH USE ONLY</span></header><section class="hero"><div class="eyebrow">UNIFIED SEQUENCE INTELLIGENCE</div><h1>Decode DNA. <em>Discover biology.</em></h1><p>Explore coding regions, compare mutations, identify sequence matches and discover experimentally determined protein structures — from one DNA input.</p></section><section class="workspace"><div class="tabrow"><button class="tab selected" id="single">Analyze DNA</button><button class="tab" id="pair">Compare DNA</button></div><button class="outline" id="example" type="button">Try public ubiquitin example</button><p class="small">Enable external searches for NCBI identification and experimental 3D structures.</p><label for="dna-a">Sequence A · DNA or single-record FASTA</label><textarea id="dna-a" placeholder="Paste your sequence"></textarea><input type="file" id="file-a" accept=".fa,.fasta,.fna,.txt"><div id="second" hidden><label for="dna-b">Sequence B</label><textarea id="dna-b" placeholder="Paste second sequence"></textarea><input type="file" id="file-b" accept=".fa,.fasta,.fna,.txt"></div><p class="small">Up to 5,000 bases for single analysis; 2,000 unambiguous bases each for comparison.</p><label><input type="checkbox" id="consent"> Allow external NCBI BLAST and RCSB PDB requests using my submitted DNA or derived protein. Public, non-sensitive sequences only.</label><div class="actions"><button class="primary" id="analyze">Run research analysis</button><span id="status" role="status"></span></div></section><section id="output" class="results" hidden><div class="heading"><h2>Research results</h2><button class="outline" id="export">Download report JSON</button></div><div id="comparison"></div><div id="profiles"></div></section><section class="panel"><h3>About, privacy and responsible use</h3><p>Free research and education beta. Do not submit patient, identifiable, confidential or unpublished sequences. Local analysis sends DNA to our server for processing; the application does not intentionally persist it. Hosting providers may retain operational metadata. With consent, DNA or derived protein is transmitted to NCBI or RCSB, subject to their policies. Reports are downloaded to your device.</p><p>Methods: six-frame standard genetic code translation, candidate ATG-to-stop ORFs, Needleman–Wunsch global alignment, NCBI BLAST, ClinVar reference evidence and RCSB experimental sequence matches. No clinical diagnosis, pathogenicity prediction or sample structure prediction is provided. Results may be incomplete or incorrect; independently verify them.</p><p><a href="https://github.com/suryannssshh/GENELENS">Source and documentation</a> · <a href="https://github.com/suryannssshh/GENELENS/issues">Report issues (never include private DNA)</a> · <a href="https://www.ncbi.nlm.nih.gov/home/about/policies/">NCBI policies</a> · <a href="https://www.rcsb.org/pages/policies">RCSB policies</a></p></section><footer>GeneLens v0.6 · Open source · Research and education only. Candidate ORFs and reference structure matches are not confirmed biological findings.</footer></main><script src="https://3dmol.org/build/3Dmol-min.js" defer></script><script src="/static/unified.js?v=061" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>GeneLens — Sequence intelligence</title>
+    <link rel="stylesheet" href="/static/style.css?v=061" />
+  </head>
+  <body>
+    <main style="max-width: 1100px">
+      <header class="topbar">
+        <strong>⌬ GeneLens <span class="pill">v0.6</span></strong
+        ><span class="top-tag">RESEARCH USE ONLY</span>
+      </header>
+      <section class="hero">
+        <div class="eyebrow">UNIFIED SEQUENCE INTELLIGENCE</div>
+        <h1>Decode DNA. <em>Discover biology.</em></h1>
+        <p>
+          Explore coding regions, compare mutations, identify sequence matches
+          and discover experimentally determined protein structures — from one
+          DNA input.
+        </p>
+      </section>
+      <section class="workspace">
+        <div class="tabrow">
+          <button class="tab selected" id="single">Analyze DNA</button
+          ><button class="tab" id="pair">Compare DNA</button>
+        </div>
+        <button class="outline" id="example" type="button">
+          Try public ubiquitin example
+        </button>
+        <p class="small">
+          Use public, non-sensitive examples only. Analysis sends your input to
+          the GeneLens server. External searches are optional.
+        </p>
+        <label for="dna-a">Sequence A · DNA or single-record FASTA</label
+        ><textarea
+          autocomplete="off"
+          spellcheck="false"
+          autocorrect="off"
+          id="dna-a"
+          placeholder="Paste your sequence"
+        ></textarea
+        ><input type="file" id="file-a" accept=".fa,.fasta,.fna,.txt" />
+        <div id="second" hidden>
+          <label for="dna-b">Sequence B</label
+          ><textarea
+            autocomplete="off"
+            spellcheck="false"
+            autocorrect="off"
+            id="dna-b"
+            placeholder="Paste second sequence"
+          ></textarea
+          ><input type="file" id="file-b" accept=".fa,.fasta,.fna,.txt" />
+        </div>
+        <p class="small">
+          Up to 5,000 bases for single analysis; 2,000 unambiguous bases each
+          for comparison.
+        </p>
+        <label
+          ><input type="checkbox" autocomplete="off" id="consent" /> Allow
+          external NCBI BLAST and RCSB PDB requests using my submitted DNA or
+          derived protein. Public, non-sensitive sequences only.</label
+        >
+        <div class="actions">
+          <button class="primary" id="analyze">Run research analysis</button
+          ><span id="status" role="status"></span>
+        </div>
+      </section>
+      <section id="output" class="results" hidden>
+        <div class="heading">
+          <h2>Research results</h2>
+          <button class="outline" id="export">Download report JSON</button>
+        </div>
+        <div id="comparison"></div>
+        <div id="profiles"></div>
+      </section>
+      <section class="panel">
+        <h3>About, privacy and responsible use</h3>
+        <p>
+          Free research and education beta. Do not submit patient, identifiable,
+          confidential or unpublished sequences. GeneLens processes DNA on the
+          server without saving it in an application database. Hosting providers
+          may retain operational metadata. With consent, DNA or derived protein
+          is transmitted to NCBI or RCSB, subject to their policies. RCSB also
+          receives your browser IP address when it downloads structure
+          coordinates. Editing the input or clearing consent stops pending
+          browser requests. It cannot recall anything already sent. Downloaded
+          reports include your input and results.
+        </p>
+        <p>
+          We use six-frame standard genetic code translation, candidate
+          ATG-to-stop ORFs, Needleman–Wunsch global alignment, NCBI BLAST,
+          ClinVar reference evidence and RCSB experimental sequence matches. No
+          clinical diagnosis, pathogenicity prediction or sample structure
+          prediction is provided. Results may be incomplete or incorrect. Please
+          independently verify them.
+        </p>
+        <h3>Beta terms</h3>
+        <p>
+          Use only public data you have permission to share. Do not submit
+          patient data, use results to make medical decisions, bypass limits or
+          disrupt the service. This free beta may change or become unavailable.
+          You are responsible for securing downloaded reports.
+        </p>
+        <p>
+          <a href="/static/3dmol-license.txt">3Dmol.js license</a> ·
+          <a
+            href="https://github.com/suryannssshh/GENELENS/tree/feature/genelens-v0.2-working-website"
+            >Source and documentation</a
+          >
+          ·
+          <a href="https://github.com/suryannssshh/GENELENS/issues"
+            >Report issues (never include private DNA)</a
+          >
+          ·
+          <a href="https://www.ncbi.nlm.nih.gov/home/about/policies/"
+            >NCBI policies</a
+          >
+          · <a href="https://www.rcsb.org/pages/policies">RCSB policies</a>
+        </p>
+      </section>
+      <footer>
+        GeneLens v0.6 · Open source · Research and education only. Candidate
+        ORFs and reference structure matches are not confirmed biological
+        findings.
+      </footer>
+    </main>
+    <script src="/static/unified.js?v=062" defer></script>
+  </body>
+</html>

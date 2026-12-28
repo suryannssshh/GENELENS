@@ -1,8 +1,7 @@
 name: Advanced live verification
 on:
-  push:
-    paths: ['.github/workflows/advanced-live.yml']
   workflow_dispatch:
+permissions: {}
 jobs:
   blast:
     runs-on: ubuntu-latest
@@ -20,7 +19,7 @@ jobs:
           assert 'NM_007294.4' in ref['name']
           seq=ref['sequence'][200:700]
           d=get('/api/blast',{'sequence':seq,'consent':True})
-          print('Public reference submitted:',d['rid'],flush=True)
+          print('Public reference submitted',flush=True)
           for _ in range(18):
               time.sleep(65)
               result=get('/api/blast/'+d['rid'])
@@ -45,12 +44,18 @@ jobs:
               b=p.chromium.launch(args=['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'])
               page=b.new_page()
               page.goto('https://genelens-v02.onrender.com',timeout=120000)
-              page.locator('#pdb-run').click()
-              page.wait_for_function("document.getElementById('pdb-status').textContent==='Structure loaded'",timeout=90000)
-              assert page.locator('#molecule canvas').count()>0
-              page.locator('#pdb-stick').click()
-              page.locator('#pdb-cartoon').click()
-              page.locator('#pdb-reset').click()
-              print('3D viewer rendered canvas and accepted representation controls')
+              # Isolate the viewer. The BLAST job above submits its own public reference.
+              page.route("**/api/blast", lambda route: route.fulfill(status=503, json={"detail":"BLAST tested separately"}))
+              page.click("#example")
+              page.check("#consent")
+              page.click("#analyze")
+              page.get_by_role("button",name="Reset view").wait_for(timeout=150000)
+              canvas=page.locator("#profiles canvas").first
+              image=canvas.screenshot()
+              page.get_by_role("button",name="Sticks").click()
+              assert canvas.screenshot()!=image
+              page.get_by_role("button",name="Cartoon").click()
+              page.get_by_role("button",name="Reset view").click()
+              print("Real viewer rendered a matched reference and changed representation. BLAST is mocked in this browser job.")
               b.close()
           PY
