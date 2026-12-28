@@ -1,7 +1,8 @@
 """Public NCBI lookups and basic protein analysis."""
 import json
 import re
-from urllib.request import urlopen, Request
+from urllib.request import Request
+from .network import urlopen
 from urllib.parse import urlencode
 from collections import Counter
 from .analysis import parse_fasta, clean_sequence, translate
