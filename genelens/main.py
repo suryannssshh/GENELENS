@@ -5,13 +5,22 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .analysis import analyze, parse_fasta
+from .security import PublicGuard
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 app = FastAPI(title="GeneLens", version="0.6.0", description="Research-use DNA analysis API")
+app.add_middleware(PublicGuard)
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    return JSONResponse({"detail":"Invalid request or input exceeds allowed limits."}, status_code=422)
+
 STATIC = Path(__file__).resolve().parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 class SequenceInput(BaseModel):
-    sequence: str = Field(..., max_length=1_100_000)
+    sequence: str = Field(..., max_length=20000)
 
 @app.get("/", include_in_schema=False)
 def home():
@@ -38,7 +47,8 @@ async def analyze_fasta(file: UploadFile = File(...)):
     except UnicodeError as exc:
         raise HTTPException(status_code=422, detail="FASTA file must be UTF-8 text.") from exc
     try:
-        records = parse_fasta(content)
+        records = parse_fasta(content, max_records=10)
+        if sum(len(seq) for _,seq in records)>20000: raise ValueError("Maximum 20,000 total bases.")
         return {"filename":file.filename, "total_records":len(records),
                 "records":[{"name":name, **analyze(seq)} for name,seq in records]}
     except ValueError as exc:
