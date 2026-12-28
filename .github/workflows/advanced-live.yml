@@ -1,0 +1,61 @@
+name: Advanced live verification
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  blast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Public reference BLAST
+        run: |
+          python - <<'PY'
+          import urllib.request,json,time
+          base='https://genelens-v02.onrender.com'
+          def get(path,payload=None):
+              req=urllib.request.Request(base+path,data=json.dumps(payload).encode() if payload else None,headers={'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=90) as r:return json.load(r)
+          ref=get('/api/reference?accession=NM_007294.4')
+          assert 'NM_007294.4' in ref['name']
+          seq=ref['sequence'][200:700]
+          d=get('/api/blast',{'sequence':seq,'consent':True})
+          print('Public reference submitted',flush=True)
+          for _ in range(18):
+              time.sleep(65)
+              result=get('/api/blast/'+d['rid'])
+              print(result['status'],flush=True)
+              if result['status']=='READY':
+                  assert any(h['identity']>=95 and h['coverage']>=90 for h in result['hits']),result
+                  print('BLAST verified with high identity public reference match',flush=True)
+                  break
+              assert result['status']=='WAITING',result
+          else: raise AssertionError('BLAST still waiting')
+          PY
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install playwright
+      - run: playwright install --with-deps chromium
+      - name: Render actual PDB coordinates
+        run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch(args=['--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader'])
+              page=b.new_page()
+              page.goto('https://genelens-v02.onrender.com',timeout=120000)
+              # Isolate the viewer. The BLAST job above submits its own public reference.
+              page.route("**/api/blast", lambda route: route.fulfill(status=503, json={"detail":"BLAST tested separately"}))
+              page.click("#example")
+              page.check("#consent")
+              page.click("#analyze")
+              page.get_by_role("button",name="Reset view").wait_for(timeout=150000)
+              canvas=page.locator("#profiles canvas").first
+              image=canvas.screenshot()
+              page.get_by_role("button",name="Sticks").click()
+              assert canvas.screenshot()!=image
+              page.get_by_role("button",name="Cartoon").click()
+              page.get_by_role("button",name="Reset view").click()
+              print("Real viewer rendered a matched reference and changed representation. BLAST is mocked in this browser job.")
+              b.close()
+          PY

@@ -1,0 +1,58 @@
+name: GeneLens live smoke
+on:
+  push:
+    branches: [feature/genelens-v0.2-working-website]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify deployed public APIs
+        run: |
+          python - <<'PY'
+          import json,time,urllib.request,urllib.parse,urllib.error
+          base='https://genelens-v02.onrender.com'
+          def get(path, payload=None):
+              req=urllib.request.Request(base+path,data=json.dumps(payload).encode() if payload is not None else None,headers={'Content-Type':'application/json'})
+              for attempt in range(2):
+                  try:
+                      with urllib.request.urlopen(req,timeout=90) as r:
+                          return r.read().decode()
+                  except urllib.error.HTTPError as exc:
+                      if attempt or payload is not None or exc.code not in (502,503,504): raise
+                      print('Transient HTTP',exc.code,'on',path.split('?')[0],'- retrying once',flush=True)
+                      time.sleep(8)
+          for i in range(5):
+              try:
+                  assert json.loads(get('/api/health'))['version']=='0.6.0'
+                  break
+              except Exception:
+                  if i==4: raise
+                  time.sleep(30)
+          assert 'Decode DNA.' in get('/')
+          print('Homepage and version passed',flush=True)
+          assert json.loads(get('/api/compare',{'reference':'ACGT','query':'ACAT'}))['identity_percent']==75
+          print('Comparison passed',flush=True)
+          genes=json.loads(get('/api/genes?'+urllib.parse.urlencode({'q':'BRCA1 AND human[Organism]'})))['results']
+          assert any(g['id']=='672' for g in genes), genes
+          print('Live NCBI gene search passed',flush=True)
+          time.sleep(1)
+          ref=json.loads(get('/api/reference?accession=NM_007294.4'))
+          assert len(ref['sequence'])==2000 and 'NM_007294.4' in ref['name']
+          print('Live reference retrieval passed',flush=True)
+          time.sleep(1)
+          papers=json.loads(get('/api/publications?'+urllib.parse.urlencode({'q':'BRCA1 DNA repair'})))['results']
+          assert papers and all(p['id'] and p['title'] for p in papers)
+          print('Live PubMed passed',flush=True)
+          variants=json.loads(get('/api/variants?'+urllib.parse.urlencode({'q':'BRCA1[gene]'})))['results']
+          assert variants and all(v['id'] and v['title'] for v in variants)
+          print('Live ClinVar passed',flush=True)
+          pdb=json.loads(get('/api/structure/1CRN'))
+          assert pdb['id']=='1CRN' and pdb['title']
+          print('Live RCSB metadata passed',flush=True)
+          w=json.loads(get('/api/workspace',{'sequence':'ATGGCTTAA','other':'ATGGTTTAA'}))
+          assert [p['protein'] for p in w['profiles']]==['MA','MV']
+          assert w['profiles'][0]['sequence_id']!=w['profiles'][1]['sequence_id']
+          print('Independent sequence profiles passed',flush=True)
+          PY

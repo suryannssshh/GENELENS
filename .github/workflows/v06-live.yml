@@ -1,0 +1,117 @@
+name: GeneLens v0.6 live acceptance
+on:
+  push:
+    paths: ['.github/workflows/v06-live.yml']
+  workflow_dispatch:
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install playwright
+      - run: playwright install --with-deps chromium
+      - run: |
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import time
+          with sync_playwright() as p:
+              b=p.chromium.launch(args=['--enable-unsafe-swiftshader'])
+              page=b.new_page()
+              for i in range(10):
+                  page.goto('https://genelens-v02.onrender.com',timeout=120000)
+                  if page.locator('#dna-a').count():break
+                  time.sleep(30)
+              page.fill('#dna-a','ATGGCTTAA')
+              page.click('#analyze')
+              page.wait_for_function("document.querySelector('#profiles').textContent.includes('MA')")
+              assert page.locator('#profiles > article').count()==1
+              page.click('#pair')
+              page.fill('#dna-b','ATGGTTTAA')
+              page.click('#analyze')
+              page.wait_for_function("document.querySelector('#profiles').textContent.includes('MV')")
+              assert page.locator('#profiles > article').count()==2
+              assert page.locator('#profiles canvas').count()==0
+              assert 'Closest experimental protein structures' in page.locator('#profiles').inner_text()
+              assert page.locator('.mutation-track').count()==1
+              assert page.locator('.orf-track').count()==4
+              assert page.locator('.alignment-view .changed').count()>0
+              page.click('#example')
+              assert len(page.input_value('#dna-a'))>200
+              print('Real browser single and pair passed; no unrelated canvas')
+              b.close()
+          PY
+  external:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: |
+          python - <<'PY'
+          import urllib.request,json,time
+          base='https://genelens-v02.onrender.com'
+          def get(url,p=None):
+              req=urllib.request.Request(url,data=json.dumps(p).encode() if p is not None else None,headers={'Content-Type':'application/json','User-Agent':'GeneLens-release-check'})
+              with urllib.request.urlopen(req,timeout=120) as r:return r.read().decode()
+          def api(path,p=None):return json.loads(get(base+path,p))
+          for i in range(10):
+              if api('/api/health')['version']=='0.6.0':break
+              time.sleep(30)
+          else:raise AssertionError('v0.6 not live')
+          # Public human ubiquitin protein P0CG47: first mature ubiquitin domain.
+          # Back-translate reference amino acids for a synthetic test DNA, not a native CDS.
+          fasta=get('https://rest.uniprot.org/uniprotkb/P0CG47.fasta')
+          protein=''.join(fasta.splitlines()[1:])[:76]
+          assert protein.startswith('MQIFVKTLTG') and protein.endswith('LRLRGG')
+          codons=dict(zip('ACDEFGHIKLMNPQRSTVWY','GCT TGT GAT GAA TTT GGT CAT ATT AAA CTG ATG AAT CCT CAA CGT TCT ACT GTT TGG TAT'.split()))
+          dna=''.join(codons[a] for a in protein)+'TAA'
+          w=api('/api/workspace',{'sequence':dna})['profiles'][0]
+          assert w['protein']==protein
+          a=api('/api/structure-matches',{'sequence':dna,'consent':True})
+          assert a['protein']==protein and a['sequence_id']==w['sequence_id']
+          assert a['results'] and a['results'][0]['methods']
+          print('Experimental structure match:',a['results'][0],flush=True)
+          pair=api('/api/workspace',{'sequence':dna,'other':dna[:-6]+'GCTTAA'})
+          assert len(pair['profiles'])==2 and pair['alignment']['identity_percent']<100
+          assert pair['profiles'][0]['protein']!=pair['profiles'][1]['protein']
+          print('Independent protein profiles and DNA comparison passed')
+          h=a['results'][0]
+          coords=get('https://files.rcsb.org/download/'+h['pdb_id']+'.cif')
+          assert '_atom_site.' in coords and h['chains']
+          print('Experimental coordinate file and chain identifiers verified')
+          PY
+  variants:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python - <<'PY'
+          import urllib.request,json,time
+          base='https://genelens-v02.onrender.com'
+          def get(url,p=None):
+              req=urllib.request.Request(url,data=json.dumps(p).encode() if p is not None else None,headers={'Content-Type':'application/json','User-Agent':'GeneLens-release-check'})
+              with urllib.request.urlopen(req,timeout=120) as r:return r.read().decode()
+          def api(path,p=None):return json.loads(get(base+path,p))
+          for i in range(10):
+              if api('/api/health')['version']=='0.6.0':break
+              time.sleep(30)
+          else:raise AssertionError('v0.6 not live')
+          accession='NC_000011.10'; start=5227000
+          ref=get('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id='+accession+'&rettype=fasta&retmode=text&seq_start='+str(start)+'&seq_stop='+str(start+99))
+          seq=''.join(ref.splitlines()[1:])
+          assert len(seq)==100
+          v=api('/api/linked-variants',{'sequence':seq,'accession':accession,'start':start,'consent':True})
+          assert 'results' in v and 'note' in v
+          print('Live reference-linked lookup returned',len(v['results']),'records; zero does not verify positive annotation',flush=True)
+          PY
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python - <<'PY'
+          import urllib.request,json
+          def atom(i,x):
+              return f"ATOM  {i:5d}  CA  ALA A{i:4d}    {x:8.3f}{0:8.3f}{0:8.3f}{1:6.2f}{90:6.2f}\n"
+          a=atom(1,0)+atom(2,2)
+          b=atom(1,10)+atom(2,13)
+          req=urllib.request.Request('https://genelens-v02.onrender.com/api/structure-difference',data=json.dumps({'a':a,'b':b}).encode(),headers={'Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=120) as r: result=json.load(r)
+          assert result['distance_rmsd_angstrom']==1
+          print('Live geometry endpoint passed with synthetic coordinates; not a folding verification')
+          PY

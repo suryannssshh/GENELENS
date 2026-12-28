@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: genelens
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit

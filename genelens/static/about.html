@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>About GeneLens</title>
+    <link rel="stylesheet" href="/static/style.css?v=062" />
+  </head>
+  <body>
+    <main style="max-width: 1100px">
+      <header class="topbar">
+        <strong>⌬ GeneLens <span class="pill">v0.6</span></strong>
+        <nav class="site-nav" aria-label="Main">
+          <a href="/">Analyze</a>
+          <a href="/about" aria-current="page">About</a>
+          <span class="top-tag">RESEARCH USE ONLY</span>
+        </nav>
+      </header>
+      <section class="hero">
+        <h1>About GeneLens</h1>
+        <p>
+          GeneLens is a free, open-source website for exploring DNA. Enter a
+          sequence once to see its composition, possible protein-coding regions
+          and similar known sequences and protein structures.
+        </p>
+      </section>
+      <div class="about">
+        <h2>Who made it</h2>
+        <p>
+          I’m Suryansh Singh, a first-year Biotechnology student at R.V. College
+          of Engineering. GeneLens grew out of my curiosity about genes and how
+          differences in DNA can influence biology. I wanted several sequence
+          analysis tools in one place, and I plan to keep improving it as I
+          learn.
+        </p>
+        <h2>What you can do</h2>
+        <ul>
+          <li>Measure base composition and GC content.</li>
+          <li>Find candidate coding regions and translate them into protein.</li>
+          <li>
+            Compare two sequences and see substitutions, insertions and
+            deletions.
+          </li>
+          <li>Search for similar sequences with NCBI BLAST.</li>
+          <li>
+            Explore the closest experimental protein structure in 3D, when a
+            match exists.
+          </li>
+        </ul>
+        <h2>Where the 3D structures come from</h2>
+        <p>
+          GeneLens translates your DNA into a candidate protein and searches the
+          RCSB Protein Data Bank for experimentally solved structures with a
+          similar sequence. The structure shown belongs to the matched protein.
+          It is not a prediction of your sample. If nothing matches, GeneLens
+          tells you.
+        </p>
+        <h2>What it cannot do</h2>
+        <p>
+          GeneLens is for research and education. It does not diagnose disease,
+          confirm which organism a sample came from or prove that a candidate
+          region is a real gene. Please check important results independently.
+          Use public sequences only, and read the
+          <a href="/#privacy">privacy and responsible use notes</a> before you
+          start.
+        </p>
+        <h2>Data and software</h2>
+        <p>
+          Sequence searches use <a href="https://blast.ncbi.nlm.nih.gov/">NCBI
+          BLAST</a>, variant records come from
+          <a href="https://www.ncbi.nlm.nih.gov/clinvar/">ClinVar</a>, and
+          structures come from the
+          <a href="https://www.rcsb.org/">RCSB Protein Data Bank</a>. The 3D
+          viewer is 3Dmol.js. GeneLens is independent and is not endorsed by
+          these organizations.
+        </p>
+        <a class="primary" href="/">Analyze a sequence</a>
+      </div>
+      <footer>GeneLens v0.6 · Open source · Research and education only.</footer>
+    </main>
+  </body>
+</html>
