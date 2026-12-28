@@ -17,43 +17,35 @@ def profile(value):
     eligible=bool(20<=len(protein)<=400)
     return {"dna":result,"candidate":candidate,"protein":protein,"fold_eligible":eligible,
             "sequence_id":hashlib.sha256(seq.encode()).hexdigest(),
-            "note":"Longest complete unambiguous ATG-to-stop ORF across both strands is a candidate, not a confirmed coding region. Folding supports 20–400 residues."}
+            "note":"Longest complete unambiguous ATG-to-stop ORF across both strands is a candidate, not a confirmed coding region. Structure search requires at least 25 residues."}
 
 def paired(a,b):
     a,b=normalize(a),normalize(b)
     alignment=compare(a,b)
     return {"profiles":[profile(a),profile(b)],"alignment":alignment}
 
-def fold(value):
+def structure_matches(value):
+    import json,re
     p=profile(value)
-    if not p["fold_eligible"]: raise ValueError("No eligible complete candidate protein (20–400 residues).")
     protein=p["protein"]
-    import os,json
-    token=os.environ.get("BIOLM_TOKEN")
-    provider="BioLM ESMFold" if token else "ESMFold Atlas"
-    if token:
-        req=Request("https://biolm.ai/api/v3/esmfold/predict/",data=json.dumps({"items":[{"sequence":protein}]}).encode(),headers={"Authorization":"Token "+token,"Content-Type":"application/json"})
-        with urlopen(req,timeout=90) as r:
-            raw=r.read(3_500_001)
-        if len(raw)>3_500_000: raise RuntimeError("Prediction response too large.")
-        try:
-            result=json.loads(raw)["results"][0]
-            pdb=result["pdb"]
-            if not isinstance(pdb,str): raise TypeError()
-        except (ValueError,KeyError,IndexError,TypeError):
-            raise RuntimeError("Invalid BioLM prediction response.") from None
-    else:
-        req=Request("https://api.esmatlas.com/foldSequence/v1/pdb/",data=protein.encode(),headers={"Content-Type":"text/plain","User-Agent":"GeneLens/0.6"})
-        with urlopen(req,timeout=90) as r:
-            pdb=r.read(3_000_001).decode()
-    if len(pdb)>3_000_000: raise RuntimeError("Prediction too large.")
-    from .analysis import CODONS
-    aa3=dict(zip("ALA CYS ASP GLU PHE GLY HIS ILE LYS LEU MET ASN PRO GLN ARG SER THR VAL TRP TYR".split(),"ACDEFGHIKLMNPQRSTVWY"))
-    ca=[line for line in pdb.splitlines() if line.startswith("ATOM  ") and line[12:16].strip()=="CA"]
-    if "".join(aa3.get(line[17:20],"X") for line in ca)!=protein:
-        raise RuntimeError("Prediction coordinates do not match submitted protein.")
-    confidence=[float(line[60:66]) for line in ca]
-    return {"pdb":pdb,"protein":protein,"sequence_id":p["sequence_id"],"mean_confidence":round(sum(confidence)/len(confidence),2),"provider":provider,"method":provider+" computational prediction; confidence from CA B-factor field, not experimental validation."}
+    if len(protein)<25: raise ValueError("Candidate protein must have at least 25 residues.")
+    def get(url,body=None):
+        req=Request(url,data=json.dumps(body).encode() if body else None,headers={"Content-Type":"application/json","User-Agent":"GeneLens/0.6"})
+        with urlopen(req,timeout=25) as response:
+            raw=response.read(2000001)
+        if len(raw)>2000000: raise RuntimeError("Response too large.")
+        return json.loads(raw) if raw else {}
+    query={"query":{"type":"terminal","service":"sequence","parameters":{"evalue_cutoff":0.001,"identity_cutoff":0.3,"sequence_type":"protein","value":protein}},"return_type":"polymer_entity","request_options":{"paginate":{"start":0,"rows":5},"results_content_type":["experimental"],"scoring_strategy":"sequence","results_verbosity":"verbose"}}
+    results=[]
+    for h in get("https://search.rcsb.org/rcsbsearch/v2/query",query).get("result_set",[]):
+        identifier=h["identifier"]
+        if not re.fullmatch(r"[0-9A-Z]{4}_[0-9]+",identifier): continue
+        entry,entity=identifier.split("_")
+        meta=get("https://data.rcsb.org/rest/v1/core/polymer_entity/"+entry+"/"+entity)
+        info=get("https://data.rcsb.org/rest/v1/core/entry/"+entry)
+        matches=[m for s in h.get("services",[]) for n in s.get("nodes",[]) for m in n.get("match_context",[])]
+        results.append({"pdb_id":entry,"entity":entity,"name":meta.get("rcsb_polymer_entity",{}).get("pdbx_description","Unknown"),"organisms":[x.get("ncbi_scientific_name") for x in meta.get("rcsb_entity_source_organism",[]) if x.get("ncbi_scientific_name")],"chains":meta.get("rcsb_polymer_entity_container_identifiers",{}).get("auth_asym_ids",[]),"methods":[x.get("method") for x in info.get("exptl",[])],"resolution":info.get("rcsb_entry_info",{}).get("resolution_combined",[]),"alignment":matches[0] if matches else {},"url":"https://www.rcsb.org/structure/"+entry})
+    return {"sequence_id":p["sequence_id"],"protein":protein,"results":results,"note":"Experimental PDB matches ranked by sequence similarity, not measured shape similarity or a prediction of your sample."}
 
 def linked_variants(value,accession,start):
     """Only annotate exact forward reference matches; no inferred clinical calls."""
