@@ -1,6 +1,7 @@
 """Unified research profiles. Never substitute an unrelated structure."""
 import hashlib
-from urllib.request import Request,urlopen
+from urllib.request import Request
+from .network import urlopen
 from .analysis import analyze,clean_sequence,parse_fasta
 from .compare import compare
 
