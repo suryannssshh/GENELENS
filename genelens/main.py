@@ -139,7 +139,7 @@ def get_structure(pdb: str):
     except ValueError as exc: raise HTTPException(422,str(exc)) from exc
     except (URLError,TimeoutError,KeyError) as exc: raise HTTPException(502,"PDB entry unavailable.") from exc
 
-from .unified import profile,paired,fold
+from .unified import profile,paired,structure_matches
 class UnifiedInput(BaseModel):
     sequence: str = Field(...,max_length=20000)
     other: str | None = Field(None,max_length=20000)
@@ -151,15 +151,12 @@ def workspace(payload: UnifiedInput):
         return paired(payload.sequence,payload.other) if payload.other is not None else {"profiles":[profile(payload.sequence)]}
     except ValueError as exc: raise HTTPException(422,str(exc)) from exc
 
-_fold_lock=Lock()
-@app.post("/api/fold")
-def predict_fold(payload: UnifiedInput):
-    if not payload.consent: raise HTTPException(422,"External prediction consent required.")
-    if not _fold_lock.acquire(blocking=False): raise HTTPException(429,"Prediction busy; retry later.")
-    try: return fold(payload.sequence)
+@app.post("/api/structure-matches")
+def match_structures(payload: UnifiedInput):
+    if not payload.consent: raise HTTPException(422,"External RCSB lookup consent required.")
+    try: return structure_matches(payload.sequence)
     except ValueError as exc: raise HTTPException(422,str(exc)) from exc
-    except (URLError,TimeoutError,RuntimeError) as exc: raise HTTPException(502,"Sequence-specific prediction unavailable; no substitute structure used.") from exc
-    finally: _fold_lock.release()
+    except (URLError,TimeoutError,RuntimeError,KeyError) as exc: raise HTTPException(502,"Experimental structure lookup unavailable.") from exc
 
 from .unified import linked_variants,structure_difference
 class LinkedInput(BaseModel):
