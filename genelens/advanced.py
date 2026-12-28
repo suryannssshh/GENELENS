@@ -1,8 +1,9 @@
 """Research-only BLAST, ClinVar and PDB adapters."""
 import json,re
 from urllib.parse import urlencode
-from urllib.request import Request,urlopen
-from xml.etree import ElementTree as ET
+from urllib.request import Request
+from .network import urlopen
+from defusedxml import ElementTree as ET
 from .analysis import clean_sequence
 from .research import ncbi
 
