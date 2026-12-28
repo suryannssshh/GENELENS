@@ -11,11 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Scan reachable history for secrets with redaction
@@ -40,10 +40,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Build production image and verify nonroot execution
@@ -51,7 +51,10 @@ jobs:
           docker build -t genelens-check .
           test "$(docker run --rm genelens-check id -u)" = 10001
           docker run -d --name beta -p 127.0.0.1:8113:8000 genelens-check
-          curl --fail --retry 8 --retry-connrefused http://127.0.0.1:8113/api/health
+          curl --fail --silent --show-error --retry 12 --retry-delay 1 --retry-all-errors --max-time 4 http://127.0.0.1:8113/api/health || {
+            docker logs beta
+            exit 1
+          }
           curl --fail http://127.0.0.1:8113/static/3dmol-3.0.0.min.js -o /dev/null
       - name: Check browser consent and cancellation with mock providers
         run: |
