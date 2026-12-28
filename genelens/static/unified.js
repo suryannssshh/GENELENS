@@ -313,6 +313,7 @@
   }
   async function showMatches(signal, p, out) {
     const status = node("p", "Searching experimental PDB structures…", out);
+    const stage = node("div", "", out);
     let matched;
     try {
       const d = await req(signal, "/api/structure-matches", {
@@ -359,7 +360,7 @@
         return;
       }
       const h = d.results[0];
-      node("h4", "3D reference · " + h.pdb_id, out);
+      node("h4", "3D reference · " + h.pdb_id, stage);
       signal.throwIfAborted();
       if (!/^[0-9A-Z]{4}$/.test(h.pdb_id) || !h.chains?.length)
         throw Error("No verified reference chain");
@@ -369,7 +370,7 @@
       ]);
       signal.throwIfAborted();
       if (!viewer?.createViewer) throw Error("Reference viewer unavailable");
-      const target = node("div", "", out);
+      const target = node("div", "", stage);
       target.style.cssText = "height:360px;position:relative";
       const v = viewer.createViewer(target, { backgroundColor: "#10282c" });
       signal.addEventListener("abort", () => v.clear(), { once: true });
@@ -382,7 +383,7 @@
       v.setStyle({ chain: h.chains }, { cartoon: { color: "spectrum" } });
       v.zoomTo({ chain: h.chains });
       v.render();
-      const controls = node("div", "", out);
+      const controls = node("div", "", stage);
       controls.className = "actions";
       for (const [label, style] of [
         ["Cartoon", { cartoon: { color: "spectrum" } }],
@@ -406,12 +407,12 @@
       if (signal.aborted) return;
       if (matched)
         notice(
-          out,
+          stage,
           "Match found, but the 3D view could not load",
           err.message +
             ". Open " +
             matched.pdb_id +
-            " with the link above to see it on the RCSB website.",
+            " with the link below to see it on the RCSB website.",
         );
       else {
         status.textContent = "";
