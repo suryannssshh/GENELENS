@@ -3,6 +3,26 @@
   let pair = false,
     report = null;
   let current;
+  const tab = Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+  function bases(id) {
+    const input = e(id).value.trim();
+    if (!input.startsWith(">")) return input;
+    const lines = input.split(/\r\n?|\n/);
+    lines.shift();
+    if (lines.some((line) => line.trimStart().startsWith(">")))
+      throw Error("Use one FASTA record per sequence.");
+    return lines.join("").trim();
+  }
+  function clearInputs() {
+    clearRun();
+    for (const id of ["dna-a", "dna-b", "file-a", "file-b"]) e(id).value = "";
+  }
+  e("clear").onclick = () => {
+    clearInputs();
+    e("dna-a").focus();
+  };
   function clearRun(resetConsent = true) {
     current?.abort();
     current = undefined;
@@ -16,7 +36,7 @@
   }
   for (const id of ["dna-a", "dna-b"]) e(id).oninput = () => clearRun();
   e("consent").onchange = () => clearRun(false);
-  window.addEventListener("pagehide", () => clearRun());
+  window.addEventListener("pagehide", clearInputs);
   function sleep(ms, signal) {
     signal.throwIfAborted();
     return new Promise((resolve, reject) => {
@@ -42,6 +62,7 @@
       : {};
     const r = await fetch(url, {
       ...options,
+      headers: { ...options.headers, "X-GeneLens-Tab": tab },
       signal,
       redirect: "error",
       cache: "no-store",
@@ -71,7 +92,7 @@
     e("pair").classList.toggle("selected", v);
   }
   e("example").onclick = () => {
-    clearRun();
+    clearInputs();
     const protein =
       "MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG";
     const codons = Object.fromEntries(
@@ -485,8 +506,8 @@
     const consent = e("consent").checked;
     try {
       const result = await req(signal, "/api/workspace", {
-        sequence: e("dna-a").value,
-        other: pair ? e("dna-b").value : null,
+        sequence: bases("dna-a"),
+        other: pair ? bases("dna-b") : null,
       });
       signal.throwIfAborted();
       report = result;

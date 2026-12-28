@@ -27,3 +27,20 @@ With explicit search consent, the browser asks GeneLens to submit DNA to NCBI BL
 Regenerate the lock on a clean CPython 3.12 Linux x86-64 environment after reviewing dependency changes. Install the project, freeze runtime packages excluding GeneLens, download matching binary wheels with `pip download --only-binary=:all: --no-deps`, then use `pip hash` on each wheel and verify a clean install with `--require-hashes`. Audit the exact lock again. Review 3Dmol release provenance and license before changing its version, verify the archive SHA-512, and update both the build and browser SHA-384 checks together.
 
 Report possible security issues privately to the repository maintainer. Use GitHub private vulnerability reporting if enabled. Keep exploit details, DNA, identifiers, tokens and raw logs out of public issues. If a secret is exposed, revoke it promptly and review affected systems. A clean automated scan cannot exclude all vulnerabilities.
+
+## Browser safeguards
+
+A fresh, random page identifier lets the server apply a rolling budget of 30 requests per minute, including up to eight external requests. Identifiers are held in memory and expired on the next eligible request after a minute. The allowance discourages accidental bursts. Reloading creates a new identifier, so the shared process limits still apply independently to every API client.
+
+The web form removes the FASTA description line in each field before sending bases. Direct multipart API clients still send file names and labels. Use public samples only. Clear inputs and results cancels outstanding browser work and clears both input fields, file selections, consent and results. It cannot delete downloaded files, undo completed submissions or guarantee erasure from device memory.
+
+## Independent assessment brief
+
+An independent reviewer should record the commit, image digest, test environment and date. Use a disposable local copy of the production image with synthetic fixtures and mocked providers. Production, real user records and provider systems are outside the test scope.
+
+- Review all routes listed in the API schema for input validation, error privacy, request budgets, cancellation and logging.
+- Check that the browser submits only intended fields, displays separate profiles and clears stale results. Verify the pinned script integrity, allowed origins and behavior when coordinates are missing.
+- Inspect the container user, build inputs, CI permissions and dependency reports. Document any unreviewed components.
+- Provide a private report with severity, affected component, evidence free of sensitive data, recommended fixes and retest results. Resolve high-impact issues before recommending broader access.
+
+The owner should give written approval for the scope before any external engagement. This brief does not constitute an independent assessment.

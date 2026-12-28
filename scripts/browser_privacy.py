@@ -58,6 +58,20 @@ def main():
         page.locator("#profiles > article").wait_for()
         assert page.locator("#profiles > article").count() == 1
         assert page.locator("#profiles pre").first.inner_text() == "MA"
+        page.fill("#dna-a", ">PRIVATE_LABEL\nATGGCTTAA")
+        with page.expect_request("**/api/workspace") as sent:
+            page.click("#analyze")
+        assert sent.value.post_data_json == {"sequence": "ATGGCTTAA", "other": None}
+        assert len(sent.value.headers["x-genelens-tab"]) == 32
+        page.locator("#profiles > article").wait_for()
+        page.click("#clear")
+        assert not page.input_value("#dna-a") and not page.input_value("#dna-b")
+        assert not page.is_checked("#consent") and page.locator("#output").is_hidden()
+        page.fill("#dna-a", ">first\nAAAA\n>second\nCCCC")
+        count = len(paths)
+        page.click("#analyze")
+        assert "one FASTA" in page.inner_text("#status")
+        assert len(paths) == count
         assert not errors
         browser.close()
         print(

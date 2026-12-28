@@ -1,6 +1,7 @@
 """Single-process public beta resource guard; no sequence retention."""
 
 import asyncio
+import re
 from time import monotonic
 from collections import deque
 from starlette.responses import JSONResponse
@@ -20,6 +21,7 @@ class PublicGuard:
         self.app = app
         self.recent = deque()
         self.external = deque()
+        self.tabs = deque()
         self.active = 0
         self.active_external = 0
 
@@ -75,6 +77,16 @@ class PublicGuard:
             "/api/publications",
             "/api/variants",
         } or path.startswith(("/api/blast/", "/api/structure/"))
+        # Advisory fairness only. Never rely on client headers for the global limits.
+        while self.tabs and now - self.tabs[0][0] >= 60:
+            self.tabs.popleft()
+        tab = dict(scope.get("headers", ())).get(b"x-genelens-tab", b"")
+        if re.fullmatch(rb"[0-9a-f]{32}", tab):
+            calls = [external for _, key, external in self.tabs if key == tab]
+            if len(calls) >= 30 or (remote and sum(calls) >= 8):
+                return await reject(429, "Tab limit reached. Please wait one minute.")
+        else:
+            tab = None
         if (
             len(self.recent) >= 120
             or self.active >= 6
@@ -82,6 +94,8 @@ class PublicGuard:
         ):
             return await reject(429, "Public beta capacity reached; retry later.")
         self.recent.append(now)
+        if tab:
+            self.tabs.append((now, tab, remote))
         if remote:
             self.external.append(now)
             self.active_external += 1

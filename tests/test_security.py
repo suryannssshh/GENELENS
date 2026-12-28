@@ -235,3 +235,21 @@ def test_viewer_fails_closed(tmp_path):
     with pytest.raises(ValueError, match="checksum"):
         prepare(b"unverified", tmp_path)
     assert not list(tmp_path.iterdir())
+
+
+def test_browser_limits_preserve_other_tabs_and_expire(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr(security, "monotonic", lambda: now[0])
+    client = TestClient(PublicGuard(Response("ok")))
+    first = {"X-GeneLens-Tab": "a" * 32}
+    second = {"X-GeneLens-Tab": "b" * 32}
+    for _ in range(8):
+        assert client.get("/api/genes", headers=first).status_code == 200
+    assert client.get("/api/genes", headers=first).status_code == 429
+    assert client.get("/api/genes", headers=second).status_code == 200
+    for _ in range(22):
+        assert client.get("/api/workspace", headers=first).status_code == 200
+    assert client.get("/api/workspace", headers=first).status_code == 429
+    assert client.get("/api/workspace", headers=second).status_code == 200
+    now[0] = 61.0
+    assert client.get("/api/genes", headers=first).status_code == 200
