@@ -30,6 +30,7 @@ jobs:
               page.wait_for_function("document.querySelector('#profiles').textContent.includes('MV')")
               assert page.locator('#profiles > article').count()==2
               assert page.locator('#profiles canvas').count()==0
+              assert 'Closest experimental protein structures' in page.locator('#profiles').inner_text()
               print('Real browser single and pair passed; no unrelated canvas')
               b.close()
           PY
@@ -66,6 +67,10 @@ jobs:
           assert len(pair['profiles'])==2 and pair['alignment']['identity_percent']<100
           assert pair['profiles'][0]['protein']!=pair['profiles'][1]['protein']
           print('Independent protein profiles and DNA comparison passed')
+          h=a['results'][0]
+          coords=get('https://files.rcsb.org/download/'+h['pdb_id']+'.cif')
+          assert '_atom_site.' in coords and h['chains']
+          print('Experimental coordinate file and chain identifiers verified')
           PY
   variants:
     runs-on: ubuntu-latest
