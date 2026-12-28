@@ -51,6 +51,11 @@ def home():
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/about", include_in_schema=False)
+def about():
+    return FileResponse(STATIC / "about.html")
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "version": "0.6.0"}
