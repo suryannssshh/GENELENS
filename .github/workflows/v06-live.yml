@@ -31,6 +31,11 @@ jobs:
               assert page.locator('#profiles > article').count()==2
               assert page.locator('#profiles canvas').count()==0
               assert 'Closest experimental protein structures' in page.locator('#profiles').inner_text()
+              assert page.locator('.mutation-track').count()==1
+              assert page.locator('.orf-track').count()==4
+              assert page.locator('.alignment-view .changed').count()>0
+              page.click('#example')
+              assert len(page.input_value('#dna-a'))>200
               print('Real browser single and pair passed; no unrelated canvas')
               b.close()
           PY
