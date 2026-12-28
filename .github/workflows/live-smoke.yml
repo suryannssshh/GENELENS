@@ -23,7 +23,7 @@ jobs:
               except Exception:
                   if i==4: raise
                   time.sleep(30)
-          assert 'One sequence.' in get('/')
+          assert 'Decode DNA.' in get('/')
           print('Homepage and version passed',flush=True)
           assert json.loads(get('/api/compare',{'reference':'ACGT','query':'ACAT'}))['identity_percent']==75
           print('Comparison passed',flush=True)
